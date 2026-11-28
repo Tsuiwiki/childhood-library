@@ -9,6 +9,7 @@ import {
   externalUrl,
   formatBytes,
   rightsNote,
+  sampleCategory,
   sourceLabel,
   type ResearchSample,
   type ResearchVersion,
@@ -129,7 +130,7 @@ onBeforeUnmount(() => document.body.classList.remove('dialog-open'))
         <p class="context-note">专题用于内容策展；研究文档和外部链接记录史料与线索。它们都不替代下方具体录音版本的来源与权利核验。</p>
       </section>
 
-      <section class="sample-audio-panel" :class="`is-${selectedVersion.sampleType || 'open'}`" aria-labelledby="sample-audio-title">
+      <section class="sample-audio-panel" :class="`is-${sampleCategory(selectedVersion)}`" aria-labelledby="sample-audio-title">
         <h3 id="sample-audio-title">{{ sourceLabel(selectedVersion) }}</h3>
         <div v-if="versions.length > 1" class="sample-version-field">
           <label for="sample-version">录音版本（共 {{ versions.length }} 个）</label>
@@ -244,6 +245,7 @@ onBeforeUnmount(() => document.body.classList.remove('dialog-open'))
 .sample-audio-panel { margin-bottom: 22px; padding: 18px; border: var(--line); background: #e2edcf; box-shadow: 5px 5px 0 var(--green); /* taste-skill-ignore: 原型录音面板硬阴影。 */ }
 .sample-audio-panel.is-internal { background: #f9ddd7; box-shadow: 5px 5px 0 var(--red); /* taste-skill-ignore: 原型权利待核验面板。 */ }
 .sample-audio-panel.is-generated { background: #dfe8fb; box-shadow: 5px 5px 0 var(--blue); /* taste-skill-ignore: 原型原创示范面板。 */ }
+.sample-audio-panel.is-unclassified { background: #f4e8c1; box-shadow: 5px 5px 0 var(--brown); }
 .sample-audio-panel h3 { margin: 0 0 12px; font-family: var(--serif); font-size: 25px; line-height: 1.35; }
 .sample-audio-panel p { line-height: 1.65; }
 .sample-version-field { margin: 16px 0; }

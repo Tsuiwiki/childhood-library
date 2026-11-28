@@ -24,7 +24,7 @@ export interface ResearchVersion {
   file: string
   workTitle: string
   kind: string
-  sampleType?: 'internal' | 'generated' | 'open'
+  sampleType?: 'internal' | 'generated' | 'open' | 'unclassified'
   attribution: string
   license: string
   author?: string
@@ -56,14 +56,15 @@ export interface ResearchSample extends ResearchVersion {
 // One checked-in research source; no copied JSON and no invented detail fields.
 export const researchSamples = sampleRecords as ResearchSample[]
 
-export function sampleCategory(sample: ResearchVersion): 'internal' | 'generated' | 'open' {
-  return sample.sampleType ?? 'open'
+export function sampleCategory(sample: ResearchVersion): 'internal' | 'generated' | 'open' | 'unclassified' {
+  return sample.sampleType ?? 'unclassified'
 }
 
 export function sourceLabel(sample: ResearchVersion): string {
   const category = sampleCategory(sample)
   if (category === 'internal') return '内部经典录音 · 权利待核验'
   if (category === 'generated') return '原创播放示范 · 非原曲'
+  if (category === 'unclassified') return '未分类录音 · 权利待核验'
   return '开放许可 / 原创示范'
 }
 
@@ -71,6 +72,7 @@ export function actionLabel(sample: ResearchVersion): string {
   const category = sampleCategory(sample)
   if (category === 'internal') return '播放经典原声'
   if (category === 'generated') return '播放原创示范'
+  if (category === 'unclassified') return '试听未分类录音'
   return '试听歌曲示例'
 }
 
@@ -81,6 +83,9 @@ export function rightsNote(sample: ResearchVersion): string {
   }
   if (category === 'generated') {
     return '此音频是项目程序合成的原创播放示范，不是本曲旋律或歌曲录音；CC0 许可仅覆盖该新音频，不改变词曲、歌词和其他录音的权利状态。'
+  }
+  if (category === 'unclassified') {
+    return '本录音尚未完成类型归类，上述许可信息按原始记录展示；归类与权利核验完成前，不得视为开放许可素材或据此公开发布。'
   }
   return '本示例仅覆盖上述具体音频和原创素材，不改变作品目录状态；传统歌词按所标地域版本与来源整理，公开发布前仍须复核。'
 }

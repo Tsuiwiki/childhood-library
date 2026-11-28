@@ -333,12 +333,13 @@ def write_material_manifest(entries, samples):
     for work_id in CHINA_IDS:
         entry = next(item for item in entries if item["id"] == work_id)
         sample = sample_by_id.get(work_id)
-        if sample and sample.get("sampleType") != "generated":
+        sample_type = build_works.sample_category(sample) if sample else None
+        if sample and sample_type != "generated":
             record = dict(sample["materials"])
             record.update({
                 "id": work_id,
-                "completion": "full_internal" if sample.get("sampleType") == "internal" else "full_open",
-                "availability": "完整资料 · 内部权利待核验" if sample.get("sampleType") == "internal" else "完整资料 · 原创示范",
+                "completion": {"internal": "full_internal", "open": "full_open"}.get(sample_type, "full_unclassified"),
+                "availability": {"internal": "完整资料 · 内部权利待核验", "open": "完整资料 · 原创示范"}.get(sample_type, "完整资料 · 未分类 · 权利待核验"),
                 "hasAudio": True,
             })
         else:
@@ -358,7 +359,7 @@ def write_material_manifest(entries, samples):
                 "availability": "版本专题" if is_topic else "资料卡 · 权利待核验",
                 "hasAudio": False,
             }
-        if sample and sample.get("sampleType") == "generated":
+        if sample and sample_type == "generated":
             record.update({
                 "hasAudio": True,
                 "audioKind": "generated",

@@ -2,6 +2,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import build_works
+
 ROOT = Path(__file__).resolve().parent
 AUDIO_DIR = ROOT / "audio"
 SAMPLES_PATH = AUDIO_DIR / "samples.json"
@@ -114,8 +116,8 @@ def main():
     expected = {(work_id, record["file"]) for record in collection["records"] for work_id in record["ids"]}
     if not expected.issubset(set(referenced)):
         raise ValueError(f"Missing mappings: {sorted(expected - set(referenced))}")
-    counts = Counter(sample.get("sampleType", "open") for sample in updated)
-    if counts != Counter({"generated": 29, "internal": 18, "open": 11}):
+    counts = Counter(build_works.sample_category(sample) for sample in updated)
+    if counts != Counter({"generated": 29, "internal": 18, "open": 8, "unclassified": 3}):
         raise ValueError(f"Unexpected sample counts: {counts}")
     SAMPLES_PATH.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"samples": len(updated), "counts": counts, "newFiles": collection["fileCount"], "newMappings": collection["workMappingCount"]}, ensure_ascii=False))

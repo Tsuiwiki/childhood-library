@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import sampleRecords from '../../design-demos/audio/samples.json'
 import { mountAudioWorks, resetSharedPlayer } from './audio-works-harness'
 
 describe('track detail integration', () => {
@@ -70,6 +71,39 @@ describe('track detail integration', () => {
     await flushPromises()
     expect(wrapper.find('audio').attributes('src')).toBe('/audio/CN-C02-xuexi-chorus.m4a')
     expect(wrapper.find('.player-file').text()).toContain('公开视频原声音轨 · 童声合唱')
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['EN-T01', 'CC BY-SA 3.0', '须适当署名、提供许可证链接并标明变更；改编后须按相同或兼容许可证共享。许可记录针对此具体录音文件。'],
+    ['EN-T02', 'CC0 1.0', '上传者以 CC0 1.0 提供此具体录音；署名非强制，但原型保留作者和来源以便复核。'],
+    ['EN-T03', 'CC BY 3.0', '须适当署名、提供许可证链接并标明变更。许可记录针对此具体录音文件。'],
+  ])('shows %s as unclassified with neutral styling and its original license text', async (id, license, licenseNote) => {
+    const sample = sampleRecords.find((item) => item.id === id)
+    expect(sample).toBeDefined()
+    if (!sample) throw new Error(`Missing fixture ${id}`)
+    expect('sampleType' in sample).toBe(false)
+    expect(sample.license).toBe(license)
+    expect(sample.licenseNote).toBe(licenseNote)
+
+    const wrapper = mountAudioWorks()
+    await wrapper.find('input[type="search"]').setValue(id)
+    await wrapper.find(`[data-work-detail="${id}"]`).trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.find('dialog.track-dialog')
+    const panel = dialog.find('.sample-audio-panel')
+    expect(dialog.find('#sample-audio-title').text()).toBe('未分类录音 · 权利待核验')
+    expect(panel.classes()).toContain('is-unclassified')
+    expect(panel.classes()).not.toContain('is-open')
+    expect(panel.find('button').text()).toBe('试听未分类录音')
+    expect(dialog.find('#dialog-rights').text()).toContain('尚未完成类型归类')
+    expect(dialog.find('#dialog-rights').text()).toContain('不得视为开放许可素材')
+    expect(dialog.find('.dialog-meta').text()).toContain(license)
+    expect(panel.find('.sample-audio-meta').text()).toContain(sample.attribution)
+    expect(panel.find('.sample-audio-meta').text()).toContain(license)
+    expect(dialog.find('.material-sources').text()).toContain(licenseNote)
+    expect(dialog.find(`.sample-links a[href="${sample.licenseUrl}"]`).exists()).toBe(true)
     wrapper.unmount()
   })
 

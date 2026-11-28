@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import sampleRecords from '../../design-demos/audio/samples.json'
+import { rightsNote, sampleCategory, sourceLabel, type ResearchVersion } from '../src/research/samples'
 import { mountAudioWorks as mountWorks, resetSharedPlayer } from './audio-works-harness'
 
 describe('WorksView audio integration', () => {
@@ -96,6 +97,50 @@ describe('WorksView audio integration', () => {
     expect(wrapper.find('audio').attributes('src')).toBe(source)
     wrapper.unmount()
   })
+
+  it('classifies a temporary recording without sampleType as unclassified and preserves its license', () => {
+    const temporary: ResearchVersion = {
+      file: 'temporary.mp3',
+      workTitle: '临时缺字段记录',
+      kind: '测试录音',
+      attribution: '测试来源',
+      license: 'CC BY 4.0',
+    }
+
+    expect(temporary.sampleType).toBeUndefined()
+    expect(sampleCategory(temporary)).toBe('unclassified')
+    expect(sourceLabel(temporary)).toBe('未分类录音 · 权利待核验')
+    expect(rightsNote(temporary)).toContain('不得视为开放许可素材')
+    expect(temporary.license).toBe('CC BY 4.0')
+  })
+
+  it.each(['EN-T01', 'EN-T02', 'EN-T03'])(
+    'filters %s out of open and into unclassified without adding sampleType',
+    async (id) => {
+      const record = sampleRecords.find((sample) => sample.id === id)
+      expect(record).toBeDefined()
+      if (!record) throw new Error(`Missing fixture ${id}`)
+      expect('sampleType' in record).toBe(false)
+
+      const wrapper = mountWorks()
+      await wrapper.find('input[type="search"]').setValue(id)
+      const filters = wrapper.findAll('.category-filters button')
+      const open = filters.find((button) => button.text() === '开放许可')
+      const unclassified = filters.find((button) => button.text() === '未分类 · 待核验')
+      expect(open).toBeDefined()
+      expect(unclassified).toBeDefined()
+
+      await open!.trigger('click')
+      expect(wrapper.find('.no-results').exists()).toBe(true)
+      expect(wrapper.find(`[data-work="${id}"]`).exists()).toBe(false)
+
+      await unclassified!.trigger('click')
+      expect(wrapper.find('.no-results').exists()).toBe(false)
+      expect(wrapper.find('.results-status').text()).toContain('找到 1 条')
+      expect(wrapper.find(`[data-work="${id}"]`).exists()).toBe(true)
+      wrapper.unmount()
+    },
+  )
 
   it('searches, filters by category and recovers from an empty result', async () => {
     const wrapper = mountWorks()

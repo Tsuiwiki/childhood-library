@@ -682,9 +682,8 @@ def research_stats(data: dict) -> dict:
     world_materials = load_json(ROOT / "world-materials.json", [])
     world_clues = load_json(ROOT / "world-audio-clues.json", {})
     versions = sum(1 + len(s.get("variants", [])) for s in samples)
-    # 与 build_works.py:149 / integrate_public_recordings.py:117 一致：
-    # 早期 3 条 CC 开放许可录音未显式写 sampleType，按项目既有缺省口径计为 open。
-    types = Counter(s.get("sampleType", "open") for s in samples)
+    # 与 build_works.py 一致：缺失分类不归入开放素材，许可字段仍按原记录展示。
+    types = Counter(build_works.sample_category(s) for s in samples)
     return {
         "musicWorks": len(specialties.get("works", [])),
         "materials": len(materials),
@@ -815,7 +814,7 @@ def render_research(data: dict) -> str:
 
     <section class="shell section" id="dashboard" aria-labelledby="dash-title">
       <h2 id="dash-title">研究状态看板 · 当前实际进度</h2>
-      <p>下列数字由项目内数据文件实时计算：专题目录、作品目录、资料卡、本地录音清单与官方试听清单。数字分别统计「已登记」「资料完整」「可公开播放」三类，互不混同。录音类型沿用项目既有缺省口径：早期 3 条 CC 开放许可录音未显式写 <code>sampleType</code>，按 <code>open</code> 计。</p>
+      <p>下列数字由项目内数据文件实时计算：专题目录、作品目录、资料卡、本地录音清单与官方试听清单。数字分别统计「已登记」「资料完整」「可公开播放」三类，互不混同。缺失 <code>sampleType</code> 的录音按 <code>unclassified</code> 计，不归入 <code>open</code>；已有许可字段仍按原记录展示。</p>
       <div class="dash">
         <div class="dash-cell"><b>{s['musicWorks']}</b><span>音乐馆发现目录条目</span><small>中国 55 / 英文 50，属发现目录，不等同 100 首种子库</small></div>
         <div class="dash-cell"><b>{s['materialTotal']}</b><span>作品资料卡</span><small>中国 {s['materials']} / 世界经典 {s['worldMaterials']}；歌词、谱面与封面按实际状态展示</small></div>
@@ -823,7 +822,7 @@ def render_research(data: dict) -> str:
         <div class="dash-cell"><b>{s['samples']} / {s['versions']}</b><span>本地作品录音 / 可播放版本</span><small>含多版本选择器；不等于已获公开播放授权</small></div>
         <div class="dash-cell"><b>{s['files']} / {s['mappings']}</b><span>本轮采集媒体文件 / 作品映射</span><small>内部研究采集，含公开页面完整录音与视频原声音轨</small></div>
         <div class="dash-cell"><b>{s['official']}</b><span>官方发行 30 秒试听</span><small>点击加载、逐次核验曲目身份、不持久化预览 URL</small></div>
-        <div class="dash-cell"><b>{s['types'].get('internal', 0)} / {s['types'].get('generated', 0)} / {s['types'].get('open', 0)}</b><span>internal / generated / open</span><small>internal = 权利待核验；generated = 非原曲测试音；open = 开放素材</small></div>
+        <div class="dash-cell"><b>{s['types'].get('internal', 0)} / {s['types'].get('generated', 0)} / {s['types'].get('open', 0)} / {s['types'].get('unclassified', 0)}</b><span>internal / generated / open / unclassified</span><small>internal = 权利待核验；generated = 非原曲测试音；open = 开放素材；unclassified = 未分类</small></div>
         <div class="dash-cell"><b>0</b><span>已由本站完成公开再发布核验的媒体</span><small>公共部署仍须逐项通过权利门禁，当前均为研究 / 原型层</small></div>
       </div>
       <table class="data-table">

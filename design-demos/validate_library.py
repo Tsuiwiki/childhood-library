@@ -8,6 +8,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+import build_works
+
 ROOT = Path(__file__).resolve().parent
 DATA = json.loads((ROOT / "library-content.json").read_text(encoding="utf-8"))
 SPECIALTIES = json.loads((ROOT / "specialties.json").read_text(encoding="utf-8"))
@@ -163,13 +165,13 @@ def main():
         samples = json.loads((ROOT / "audio" / "samples.json").read_text(encoding="utf-8"))
         collection = json.loads((ROOT / "audio" / "public-recording-collection.json").read_text(encoding="utf-8"))
         versions = sum(1 + len(s.get("variants", [])) for s in samples)
-        types = Counter(s.get("sampleType", "open") for s in samples)
+        types = Counter(build_works.sample_category(s) for s in samples)
         generated_count = types.get("generated", 0)
         for expected in (
             "105", "100 + 60",
             f"{len(samples)} / {versions}",
             f"{collection['fileCount']} / {collection['workMappingCount']}",
-            f"{types.get('internal', 0)} / {generated_count} / {types.get('open', 0)}",
+            f"{types.get('internal', 0)} / {generated_count} / {types.get('open', 0)} / {types.get('unclassified', 0)}",
         ):
             assert expected in dash_text, f"dashboard missing {expected}"
         boundary_text = page.locator("#boundary").inner_text()

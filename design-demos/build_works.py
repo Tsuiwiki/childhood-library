@@ -72,6 +72,10 @@ def clean(value):
     return re.sub(r"\s+", " ", value.replace("<br>", " ")).strip()
 
 
+def sample_category(record):
+    return record.get("sampleType", "unclassified")
+
+
 def theme_for(work_id, work_type, note):
     text = f"{work_type} {note}"
     rules = [
@@ -160,8 +164,8 @@ def load_samples(entries):
         missing = recording_required - set(record)
         if missing:
             raise ValueError(f"Recording metadata missing {sorted(missing)}: {work_id} {record.get('file')}")
-        sample_type = record.get("sampleType", "open")
-        if sample_type not in {"open", "internal", "generated"}:
+        sample_type = sample_category(record)
+        if sample_type not in {"open", "internal", "generated", "unclassified"}:
             raise ValueError(f"Unknown sample type for {work_id}: {sample_type}")
         if Path(record["file"]).name != record["file"]:
             raise ValueError(f"Sample file must be a plain filename: {record['file']}")

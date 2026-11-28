@@ -1,9 +1,9 @@
 """Application-layer publication gate (DATABASE_DESIGN.md section 4).
 
 The database enforces the single-table part (quality_status must be suitable
-when published). Everything that spans objects - rights records, playback
-approval, editorial review, audit trail - is checked here. T-09 wires this
-function into the publishing command; T-06 only provides and tests the rule.
+when published). Everything that spans objects - full rights records, playback
+approval, editorial review, audit trail - is checked here and used by the
+publishing command in ``app.domain.publishing``.
 
 Research status is deliberately NOT an input: rights unknown must never block
 internal research registration, only publication.
@@ -17,24 +17,57 @@ from app.domain.status import QualityStatus, RightsStatus
 from app.models.enums import ReviewConclusion, ReviewStatus
 
 
+def _contains(values: tuple[str, ...], expected: str) -> bool:
+    target = expected.strip().casefold()
+    return bool(target) and any(value.strip().casefold() == target for value in values)
+
+
 def rights_clearance_is_valid(
     status: str,
     valid_until: date | None = None,
     today: date | None = None,
+    *,
+    valid_from: date | None = None,
+    permitted_uses: tuple[str, ...] = (),
+    territory: tuple[str, ...] = (),
+    required_use: str = "",
+    required_territory: str = "",
 ) -> bool:
-    """A verified clearance that has expired is not a clearance."""
+    """Verify status, inclusive date range, purpose and territory together.
+
+    Public actions must supply an explicit purpose and territory. Omitting them
+    fails closed instead of preserving the old boolean-style bypass.
+    """
+    current = today or date.today()
     if status != RightsStatus.VERIFIED.value:
         return False
-    if valid_until is not None and valid_until < (today or date.today()):
+    if valid_from is not None and valid_from > current:
+        return False
+    if valid_until is not None and valid_until < current:
+        return False
+    if valid_from is not None and valid_until is not None and valid_until < valid_from:
+        return False
+    if not _contains(permitted_uses, required_use):
+        return False
+    if not _contains(territory, required_territory):
         return False
     return True
+
+
+@dataclass(frozen=True)
+class RightsClearance:
+    status: str = RightsStatus.UNKNOWN.value
+    valid_from: date | None = None
+    valid_until: date | None = None
+    permitted_uses: tuple[str, ...] = ()
+    territory: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class PendingObject:
     object_type: str
     object_id: str
-    rights_verified: bool = False
+    rights_clearances: tuple[RightsClearance, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -59,6 +92,9 @@ class GateInput:
     playback_resources: tuple[PlaybackCandidate, ...] = ()
     editorial_reviews: tuple[ReviewCandidate, ...] = ()
     audit_log_present: bool = False
+    required_use: str = "publication"
+    territory: str = ""
+    today: date | None = None
 
 
 @dataclass(frozen=True)
@@ -74,11 +110,30 @@ def evaluate_publication_gate(payload: GateInput) -> GateResult:
     if payload.quality_status != QualityStatus.SUITABLE.value:
         issues.append("quality_status must be 'suitable'")
 
-    # 2. Every object that would become public needs a live verified clearance.
+    # 2. Every object that would become public needs at least one complete,
+    #    currently live clearance for this exact publication context.
+    if not payload.pending_objects:
+        issues.append("no objects supplied for publication")
+    if not payload.territory.strip():
+        issues.append("publication territory is required")
     for obj in payload.pending_objects:
-        if not obj.rights_verified:
+        cleared = any(
+            rights_clearance_is_valid(
+                clearance.status,
+                clearance.valid_until,
+                payload.today,
+                valid_from=clearance.valid_from,
+                permitted_uses=clearance.permitted_uses,
+                territory=clearance.territory,
+                required_use=payload.required_use,
+                required_territory=payload.territory,
+            )
+            for clearance in obj.rights_clearances
+        )
+        if not cleared:
             issues.append(
-                "unverified rights for %s:%s" % (obj.object_type, obj.object_id)
+                "no live verified rights for %s:%s (use=%s, territory=%s)"
+                % (obj.object_type, obj.object_id, payload.required_use, payload.territory)
             )
 
     # 3. Playback entries must be approved; embedding needs its own permission.

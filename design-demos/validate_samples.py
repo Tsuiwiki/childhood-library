@@ -4,6 +4,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+import build_works
+
 ROOT = Path(__file__).resolve().parent
 AUDIO_DIR = ROOT / "audio"
 OUT = ROOT / "shots-audio"
@@ -21,6 +23,17 @@ def wait_until_ready(page) -> None:
 
 def recording_versions(sample):
     return [sample, *sample.get("variants", [])]
+
+
+def expected_source_label(recording):
+    category = build_works.sample_category(recording)
+    if category == "internal":
+        return "内部经典录音 · 权利待核验"
+    if category == "generated":
+        return "原创播放示范 · 非原曲"
+    if category == "unclassified":
+        return "未分类录音 · 权利待核验"
+    return "开放许可 / 原创示范"
 
 
 def play_sample(page, work_id: str, filename: str | None = None) -> None:
@@ -47,8 +60,7 @@ def play_sample(page, work_id: str, filename: str | None = None) -> None:
         }"""
     )
     expect(page.locator("#player-error")).to_be_hidden()
-    expected_kicker = "内部经典录音" if recording.get("sampleType") == "internal" else "原创播放示范 · 非原曲" if recording.get("sampleType") == "generated" else "开放许可 / 原创示范"
-    expect(page.locator("#player-kicker")).to_contain_text(expected_kicker)
+    expect(page.locator("#player-kicker")).to_contain_text(expected_source_label(recording))
 
 
 def main() -> None:
@@ -100,8 +112,7 @@ def main() -> None:
                 for version_index, recording in enumerate(versions):
                     if len(versions) > 1:
                         page.locator("#sample-version").select_option(str(version_index))
-                    expected_title = "内部经典录音 · 权利待核验" if recording.get("sampleType") == "internal" else "原创播放示范 · 非原曲" if recording.get("sampleType") == "generated" else "开放许可 / 原创示范"
-                    expect(page.locator("#sample-audio-title")).to_have_text(expected_title)
+                    expect(page.locator("#sample-audio-title")).to_have_text(expected_source_label(recording))
                     expect(page.locator("#sample-audio-meta")).to_contain_text(recording["author"])
                     expect(page.locator("#sample-audio-meta")).to_contain_text(recording["license"])
                     expect(page.locator("#sample-source-link")).to_have_attribute("href", recording["sourcePage"])

@@ -25,7 +25,12 @@ FULLY_CLEARED = MediaAccessInput(
     publication_status=PublicationStatus.PUBLISHED.value,
     review_status=ReviewStatus.APPROVED.value,
     access_policy=AccessMethod.LICENSED_MEDIA.value,
+    rights_valid_from=date(2026, 1, 1),
     rights_valid_until=date(2027, 1, 1),
+    rights_permitted_uses=("public_playback",),
+    rights_territory=("CN",),
+    required_use="public_playback",
+    territory="CN",
     today=TODAY,
 )
 
@@ -82,6 +87,31 @@ def test_expired_clearance_blocks_public_url():
     )
     decision = evaluate_media_access(payload)
     assert decision.public_url is False
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"rights_valid_from": date(2027, 1, 1)},
+        {"rights_permitted_uses": ("internal_research",)},
+        {"rights_territory": ("US",)},
+        {"territory": "US"},
+        {"rights_status": RightsStatus.REVOKED.value},
+    ],
+)
+def test_inactive_or_out_of_context_clearance_blocks_public_url(overrides):
+    payload = MediaAccessInput(**{**FULLY_CLEARED.__dict__, **overrides})
+    decision = evaluate_media_access(payload)
+    assert decision.public_url is False
+    assert any("verified rights" in issue for issue in decision.issues)
+
+
+def test_soft_deleted_asset_is_quarantined_from_content_and_public_url():
+    payload = MediaAccessInput(**{**FULLY_CLEARED.__dict__, "is_deleted": True})
+    decision = evaluate_media_access(payload)
+    assert decision.internal_content is False
+    assert decision.public_url is False
+    assert any("soft-deleted" in issue for issue in decision.internal_issues)
 
 
 def test_embed_requires_its_own_permission():

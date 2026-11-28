@@ -5,7 +5,7 @@ pytest.importorskip("sqlalchemy", reason="T-06 DB dependencies required")
 
 from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint  # noqa: E402
 
-from app.models import ALL_TABLES, CORE_ENTITIES, Base, Work  # noqa: E402
+from app.models import ALL_TABLES, CORE_ENTITIES, Base, MediaAsset, Work  # noqa: E402
 from app.models.enums import (  # noqa: E402
     DB_ENUMS,
     STATUS_DIMENSION_COLUMNS,
@@ -83,3 +83,21 @@ def test_nulls_not_distinct_unique_constraints():
                 if dialect.get("nulls_not_distinct"):
                     names.add(constraint.name)
     assert len(names) >= 5, names
+
+
+def test_media_deletion_lifecycle_is_additive_and_constrained():
+    columns = MediaAsset.__table__.columns
+    assert {"deleted_at", "purge_after", "purge_attempts", "last_purge_error"} <= set(columns.keys())
+    assert columns["deleted_at"].nullable is True
+    assert columns["purge_after"].nullable is True
+    assert columns["purge_attempts"].nullable is False
+    checks = {
+        constraint.name
+        for constraint in MediaAsset.__table__.constraints
+        if isinstance(constraint, CheckConstraint)
+    }
+    assert any(name.endswith("deletion_schedule") for name in checks)
+    assert any(name.endswith("purge_attempts_nonnegative") for name in checks)
+    assert "ix_media_assets_purge_due" in {
+        index.name for index in MediaAsset.__table__.indexes
+    }

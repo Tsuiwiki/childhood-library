@@ -25,6 +25,7 @@ const categoryFilters = [
   { value: 'internal', label: '经典原声' },
   { value: 'generated', label: '原创示范 · 非原曲' },
   { value: 'open', label: '开放许可' },
+  { value: 'unclassified', label: '未分类 · 待核验' },
 ]
 
 const activeTopic = computed(() => topicId.value ? getSpecialty(topicId.value) : undefined)

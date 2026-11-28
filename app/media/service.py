@@ -13,9 +13,9 @@ Hard rules (PROJECT_PRINCIPLES.md, MEDIA_ASSET_DESIGN.md section 8):
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.domain.status import PublicationStatus, RightsStatus
 from app.media.integrity import sha256_path, verify_object
 from app.media.probe import MediaProbe, probe_file
-from app.media.provider import StorageProvider
+from app.media.provider import ObjectNotFound, StorageProvider
 from app.models.enums import AssetRole, MediaType, enum_values
 from app.models.media import MediaAsset, StorageLocation
 from app.models.rights import RightsRecord
@@ -43,6 +43,10 @@ class UnknownMediaFormat(Exception):
     """File signature could not be identified; registration refused."""
 
 
+class MediaFileMissing(Exception):
+    """A soft-deleted asset cannot be restored because its bytes are absent."""
+
+
 class MediaAssetService:
     def __init__(
         self,
@@ -50,10 +54,16 @@ class MediaAssetService:
         session: Session,
         *,
         actor: str = "system",
+        clock: Callable[[], datetime] | None = None,
+        retention_period: timedelta = timedelta(days=30),
     ) -> None:
+        if retention_period < timedelta(0):
+            raise ValueError("retention_period cannot be negative")
         self.provider = provider
         self.session = session
         self.actor = actor
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.retention_period = retention_period
 
     @staticmethod
     def object_key_for(
@@ -87,6 +97,10 @@ class MediaAssetService:
             "checksum_sha256": asset.checksum_sha256,
             "rights_status": asset.rights_status,
             "publication_status": asset.publication_status,
+            "deleted_at": asset.deleted_at.isoformat() if asset.deleted_at else None,
+            "purge_after": asset.purge_after.isoformat() if asset.purge_after else None,
+            "purge_attempts": asset.purge_attempts,
+            "last_purge_error": asset.last_purge_error,
             "rights_record_id": (
                 str(asset.rights_record_id) if asset.rights_record_id else None
             ),
@@ -187,6 +201,7 @@ class MediaAssetService:
     def list_assets(self, *, limit: int = 20, offset: int = 0) -> list[dict]:
         rows = self.session.scalars(
             select(MediaAsset)
+            .where(MediaAsset.deleted_at.is_(None))
             .order_by(MediaAsset.created_at)
             .limit(max(1, min(limit, 100)))
             .offset(max(0, offset))
@@ -207,21 +222,181 @@ class MediaAssetService:
             self.provider, location.object_key, asset.checksum_sha256
         ).as_dict()
 
-    def delete(self, asset_id: uuid.UUID) -> dict:
+    def delete(
+        self, asset_id: uuid.UUID, *, purge_after: datetime | None = None
+    ) -> dict:
+        """Logically quarantine an asset; never remove bytes in this operation.
+
+        The database row, storage location and original object key stay intact so
+        a commit/audit failure can be rolled back without losing media. Physical
+        removal is a separate, explicit purge after the retention deadline.
+        """
         asset, location = self._pair(asset_id)
-        before: dict[str, Any] = self.view(asset, location)
-        removed = False
-        if location and location.object_key:
-            removed = self.provider.delete(location.object_key)
-        self.session.delete(asset)  # cascades to storage_locations
-        self.session.add(
-            AuditLog(
-                entity_type="media_asset",
-                entity_id=asset_id,
-                action="delete",
-                actor=self.actor,
-                before=before,
+        if asset.deleted_at is not None:
+            return {
+                "asset_id": str(asset_id),
+                "deleted": True,
+                "soft_deleted": True,
+                "already_deleted": True,
+                "object_removed": False,
+                "purge_after": asset.purge_after.isoformat(),
+            }
+
+        before = self.view(asset, location)
+        now = self.clock()
+        asset.deleted_at = now
+        asset.purge_after = purge_after or now + self.retention_period
+        asset.purge_attempts = 0
+        asset.last_purge_error = None
+        after = self.view(asset, location)
+        try:
+            self.session.add(
+                AuditLog(
+                    entity_type="media_asset",
+                    entity_id=asset_id,
+                    action="soft_delete",
+                    actor=self.actor,
+                    before=before,
+                    after=after,
+                )
             )
-        )
-        self.session.commit()
-        return {"asset_id": str(asset_id), "object_removed": removed, "deleted": True}
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
+        return {
+            "asset_id": str(asset_id),
+            "deleted": True,
+            "soft_deleted": True,
+            "already_deleted": False,
+            "object_removed": False,
+            "purge_after": asset.purge_after.isoformat(),
+        }
+
+    def restore(self, asset_id: uuid.UUID) -> dict:
+        """Restore a quarantined asset only when its original bytes still exist."""
+        asset, location = self._pair(asset_id)
+        if asset.deleted_at is None:
+            return {"asset_id": str(asset_id), "restored": False, "already_active": True}
+        if location is None or not location.object_key:
+            raise MediaFileMissing("no storage location recorded for %s" % asset_id)
+        try:
+            self.provider.stat(location.object_key)
+        except ObjectNotFound as exc:
+            raise MediaFileMissing(
+                "stored object is missing; keep the row quarantined for reconciliation"
+            ) from exc
+
+        before = self.view(asset, location)
+        asset.deleted_at = None
+        asset.purge_after = None
+        asset.purge_attempts = 0
+        asset.last_purge_error = None
+        after = self.view(asset, location)
+        try:
+            self.session.add(
+                AuditLog(
+                    entity_type="media_asset",
+                    entity_id=asset_id,
+                    action="restore",
+                    actor=self.actor,
+                    before=before,
+                    after=after,
+                )
+            )
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
+        return {"asset_id": str(asset_id), "restored": True, "already_active": False}
+
+    def purge(self, asset_id: uuid.UUID, *, now: datetime | None = None) -> dict:
+        """Physically remove a due asset, with idempotent database finalization.
+
+        If the database commit fails after byte removal, rollback leaves the row
+        soft-deleted. A retry treats an already absent object as success and
+        finalizes the database cleanup; restore refuses that missing object.
+        """
+        asset, location = self._pair(asset_id)
+        current = now or self.clock()
+        if asset.deleted_at is None or asset.purge_after is None:
+            raise ValueError("asset must be soft-deleted before purge")
+        if asset.purge_after > current:
+            raise ValueError("asset purge is not due")
+
+        before = self.view(asset, location)
+        removed = False
+        try:
+            if location is not None and location.object_key:
+                removed = self.provider.delete(location.object_key)
+        except Exception as exc:
+            asset.purge_attempts += 1
+            asset.last_purge_error = str(exc)[:4000]
+            try:
+                self.session.add(
+                    AuditLog(
+                        entity_type="media_asset",
+                        entity_id=asset_id,
+                        action="purge_failed",
+                        actor=self.actor,
+                        before=before,
+                        after={
+                            "purge_attempts": asset.purge_attempts,
+                            "error": asset.last_purge_error,
+                        },
+                    )
+                )
+                self.session.commit()
+            except Exception:
+                self.session.rollback()
+                raise
+            raise
+
+        try:
+            self.session.delete(asset)  # only after retention and provider delete
+            self.session.add(
+                AuditLog(
+                    entity_type="media_asset",
+                    entity_id=asset_id,
+                    action="purge",
+                    actor=self.actor,
+                    before=before,
+                    after={"object_removed": removed},
+                )
+            )
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
+        return {
+            "asset_id": str(asset_id),
+            "deleted": True,
+            "purged": True,
+            "object_removed": removed,
+        }
+
+    def purge_due(self, *, limit: int = 100) -> list[dict]:
+        """Cleanup-worker entry point; one provider failure does not stop others."""
+        rows = self.session.scalars(
+            select(MediaAsset)
+            .where(
+                MediaAsset.deleted_at.is_not(None),
+                MediaAsset.purge_after <= self.clock(),
+            )
+            .order_by(MediaAsset.purge_after)
+            .limit(max(1, min(limit, 100)))
+        ).all()
+        results: list[dict] = []
+        for asset in rows:
+            try:
+                results.append(self.purge(asset.asset_id))
+            except Exception as exc:
+                results.append(
+                    {
+                        "asset_id": str(asset.asset_id),
+                        "deleted": False,
+                        "purged": False,
+                        "error": str(exc),
+                    }
+                )
+        return results

@@ -14,6 +14,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import build_works
 from integrate_public_recordings import COLLECTION_PATH, POLICY_PAGE, SAMPLES_PATH, duration_label
 
 CODEC_NAMES = {"mp3float": "MP3", "mp3": "MP3", "aac": "AAC", "flac": "FLAC"}
@@ -121,7 +122,7 @@ def main():
     missing = expected - referenced
     if missing:
         raise ValueError(f"Collection records not wired into samples: {sorted(missing)}")
-    counts = Counter(s.get("sampleType", "open") for s in updated)
+    counts = Counter(build_works.sample_category(s) for s in updated)
     versions = sum(1 + len(s.get("variants", [])) for s in updated)
     SAMPLES_PATH.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({

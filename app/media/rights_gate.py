@@ -35,7 +35,13 @@ class MediaAccessInput:
     publication_status: str = PublicationStatus.DRAFT.value
     review_status: str = ReviewStatus.PENDING.value
     access_policy: str = AccessMethod.NONE.value
+    rights_valid_from: date | None = None
     rights_valid_until: date | None = None
+    rights_permitted_uses: tuple[str, ...] = ()
+    rights_territory: tuple[str, ...] = ()
+    required_use: str = "public_playback"
+    territory: str = ""
+    is_deleted: bool = False
     embed_enabled: bool = False
     embed_allowed: bool = False
     today: date | None = None
@@ -68,6 +74,8 @@ def evaluate_media_access(payload: MediaAccessInput) -> MediaAccessDecision:
         internal_issues.append("checksum_sha256 is missing")
     if not payload.integrity_ok:
         internal_issues.append("integrity check failed")
+    if payload.is_deleted:
+        internal_issues.append("asset is soft-deleted")
     if payload.rights_status == RightsStatus.REVOKED.value:
         internal_issues.append("rights revoked")
     if payload.publication_status == PublicationStatus.WITHDRAWN.value:
@@ -78,7 +86,14 @@ def evaluate_media_access(payload: MediaAccessInput) -> MediaAccessDecision:
     if not internal_content:
         public_issues.extend("internal content blocked: %s" % i for i in internal_issues)
     if not rights_clearance_is_valid(
-        payload.rights_status, payload.rights_valid_until, payload.today
+        payload.rights_status,
+        payload.rights_valid_until,
+        payload.today,
+        valid_from=payload.rights_valid_from,
+        permitted_uses=payload.rights_permitted_uses,
+        territory=payload.rights_territory,
+        required_use=payload.required_use,
+        required_territory=payload.territory,
     ):
         public_issues.append("no live verified rights clearance")
     if payload.publication_status != PublicationStatus.PUBLISHED.value:

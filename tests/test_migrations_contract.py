@@ -28,10 +28,12 @@ def test_alembic_layout():
     assert "DATABASE_URL" in env
 
 
-def test_single_initial_revision_with_symmetric_downgrade():
+def test_migration_chain_and_initial_symmetric_downgrade():
     files = migration_files()
-    assert len(files) == 1, files
-    text = files[0].read_text(encoding="utf-8")
+    assert len(files) == 2, files
+    initial = [path for path in files if path.name.startswith("8d6b729f5152_")]
+    assert len(initial) == 1
+    text = initial[0].read_text(encoding="utf-8")
     assert "down_revision: Union[str, None] = None" in text
     assert "def upgrade() -> None:" in text
     assert "def downgrade() -> None:" in text
@@ -42,7 +44,8 @@ def test_single_initial_revision_with_symmetric_downgrade():
 
 
 def test_downgrade_drops_dependents_before_parents():
-    text = migration_files()[0].read_text(encoding="utf-8")
+    initial = next(path for path in migration_files() if path.name.startswith("8d6b729f5152_"))
+    text = initial.read_text(encoding="utf-8")
     downgrade = text.split("def downgrade() -> None:", 1)[1]
     order = {}
     for name in ("playback_resources", "media_assets", "works", "import_batches"):
@@ -54,6 +57,21 @@ def test_downgrade_drops_dependents_before_parents():
 
 
 def test_migration_contains_no_credentials():
-    text = migration_files()[0].read_text(encoding="utf-8")
-    for marker in ("change-me", "POSTGRES_PASSWORD", "BEGIN PRIVATE KEY"):
-        assert marker not in text
+    for path in migration_files():
+        text = path.read_text(encoding="utf-8")
+        for marker in ("change-me", "POSTGRES_PASSWORD", "BEGIN PRIVATE KEY"):
+            assert marker not in text
+
+
+def test_a09_migration_is_additive_and_reversible():
+    path = next(path for path in migration_files() if path.name.startswith("b7f2a9c4d601_"))
+    text = path.read_text(encoding="utf-8")
+    assert 'down_revision: Union[str, None] = "8d6b729f5152"' in text
+    for column in ("deleted_at", "purge_after", "purge_attempts", "last_purge_error"):
+        assert '"%s"' % column in text
+    assert "op.create_index(" in text
+    assert "op.drop_index(" in text
+    assert "op.add_column(" in text
+    assert "op.drop_column(" in text
+    assert "UPDATE media_assets" not in text
+    assert "object_key" not in text
