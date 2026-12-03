@@ -2,7 +2,7 @@
 
 - 文档状态：Design Baseline（概念设计定稿；T-06 与 R0 安全整改已实装，定型与取舍见 §9）
 - 版本：v0.3
-- 日期：2026-11-29
+- 日期：2026-12-03
 - 范围：儿童音乐馆 MVP 的关系模型；故事馆 / 诗词馆复用通用层
 - 依据：[DATA_MODEL.md](DATA_MODEL.md)（跨馆通用层）、[MUSIC_LIBRARY_IMPLEMENTATION_PLAN.md §3](MUSIC_LIBRARY_IMPLEMENTATION_PLAN.md)（音乐领域层）、[MUSIC_LIBRARY_V1.md L164-L168](MUSIC_LIBRARY_V1.md)（作品与录音版本分离）
 
@@ -264,4 +264,6 @@ access_method:    none → source_link / official_embed / licensed_media / own_o
 
 ### 9.7 R0 删除生命周期迁移（2026-11-29）
 
-迁移 `b7f2a9c4d601` 以 `8d6b729f5152` 为父版本，仅新增 4 个删除生命周期字段、2 个 CHECK 和 1 个部分索引，不改写既有媒体行、`object_key` 或存储字节。部署顺序为先迁移数据库，再启动读取这些字段的新应用；回滚由 downgrade 逆序删除索引、约束和字段。物理清理前的引用与独立备份检查由应用服务执行，不新增数据库字段。真实 PostgreSQL 往返验证结果以本轮测试记录为准，不能用 §9.5 的 T-06 历史结果替代。
+迁移 `b7f2a9c4d601` 以 `8d6b729f5152` 为父版本，仅新增 4 个删除生命周期字段、2 个 CHECK 和 1 个部分索引，不改写既有媒体行、`object_key` 或存储字节。部署顺序为先迁移数据库，再启动读取这些字段的新应用；回滚由 downgrade 逆序删除索引、约束和字段。物理清理前的引用与独立备份检查由应用服务执行，不新增数据库字段。
+
+2026-12-03 在 171 的隔离 PostgreSQL 16 临时容器中，对提交 `b6d1aee` 完成 `upgrade head → downgrade base → upgrade head`：最终版本为 `b7f2a9c4d601`，上述字段、CHECK 与 `ix_media_assets_purge_due` 部分索引均真实存在，Alembic `check` 无模型差异。临时容器与卷已清理，未连接或迁移 `cl-dev` 等既有数据库。
