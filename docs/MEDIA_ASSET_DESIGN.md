@@ -1,8 +1,8 @@
 # 统一媒体资产与对象存储设计
 
-- 文档状态：Design Proposal
-- 版本：1.2（T-07 M0 实装）
-- 更新日期：2026-11-19
+- 文档状态：Design Baseline（T-07 M0 与 R0 删除安全整改已实装）
+- 版本：1.3
+- 更新日期：2026-11-29
 - 适用范围：音乐馆、故事馆、诗词馆及后续所有媒体内容模块
 
 ## 1. 目标与决策摘要
@@ -130,6 +130,8 @@ BOS 估算按 70% 忙时、30% 闲时的示例流量构成计算；真实忙闲�
 - `checksum_sha256`：完整性校验。
 - `rights_record_id`：关联具体资产的权利记录。
 - `publication_status`：private / pending_review / approved / published / withdrawn。
+- `deleted_at` / `purge_after`：软删除时间与允许物理清理的保留期截止时刻；二者必须同时为空或同时有值。
+- `purge_attempts` / `last_purge_error`：物理清理失败次数和最近一次错误，供受控 worker 重试与排查。
 - `created_at`、`updated_at`。
 
 ### storage_locations
@@ -195,6 +197,8 @@ childhood-library/
 5. 授权失效、撤回或下架时，API 停止签发新地址；已签发地址应使用较短有效期降低暴露窗口。
 
 公开内容也应通过发布门禁；不要把 Bucket 整体设为公共读来简化开发。
+
+公开 URL 决策必须同时核对权利状态、用途、地区和有效期。授权有效期按 UTC 自然日判断，起止日期均包含当天；调用方必须显式提供 `evaluation_date`，缺失时拒绝公开 URL，不能回退到服务器本地日期。软删除、已撤权或已下架资产不能读取内部内容，也不能签发公开地址；研究元数据登记不受此阻断。
 
 ## 9. 安全、备份与运维
 
@@ -282,7 +286,7 @@ childhood-library/
 | 本地适配器 | `app/media/local.py`：`object_key` 沙箱（拒绝绝对 / `..` / 非规范路径）、临时文件 + `os.replace` 原子写、声明 checksum 先校验再替换、`read_only` 显式拒绝写 |
 | 格式与时长 | `app/media/probe.py`：签名优先（不信任客户端 Content-Type / 扩展名）；WAV 用标准库 `wave`，其余在 PyAV 可选可用时探测，**无解码器记 `None` 不猜测**，口径与 `scripts/asset_inventory.py` L37-L57 一致 |
 | 完整性 | `app/media/integrity.py` + `scripts/media_integrity.py`：SHA-256 比对只报告、不自动修复或删除；孤儿文件单列 |
-| 权利门禁 | `app/media/rights_gate.py`：`research_metadata`（恒允许）/ `internal_content`（需校验和通过）/ `public_url`（需有效权利核验 + published + approved + 非 none 访问方式）三级；复用 T-06 `rights_clearance_is_valid()` |
+| 权利门禁 | `app/media/rights_gate.py`：`research_metadata`（恒允许）/ `internal_content`（需校验和通过，软删除、撤权、下架拒绝）/ `public_url`（需完整有效权利 + published + approved + 非 none 访问方式 + 显式 UTC 评估日期）三级；复用 `rights_clearance_is_valid()` |
 | Range 响应 | `app/media/http.py`：200 / 206 / 416，先过访问决策再出字节，**不生成任何 URL** |
 | 元数据登记 | `app/media/service.py`：写 `MediaAsset` + `StorageLocation` + `AuditLog`，默认 `rights_status=unknown` / `publication_status=draft`，**从不创建 `PlaybackResource`** |
 | 可观测端点 | `GET /api/v1/media/capabilities`（只读、不返 URL）；七个域的清单端点仍为 501，业务 CRUD 属 T-09/T-10 |
@@ -301,3 +305,33 @@ childhood-library/
 ### 14.4 明确未做
 
 不导入任何真实曲目 / 录音 / 权利结论；不创建公开播放资源或签名 URL；不采购或上传第三方云存储；不启用 CDN；不实现媒体业务 CRUD 端点。
+
+## 15. R0 可恢复删除与物理清理（2026-11-29）
+
+### 15.1 状态机与保留期
+
+`MediaAssetService.delete()` 现在只做逻辑软删除：写入 `deleted_at`、默认 30 天后的 `purge_after` 和 `soft_delete` 审计，保留数据库行、StorageLocation、原始 `object_key` 与媒体字节。重复 delete 返回 `already_deleted=true`，不重复写审计。正常列表排除软删除资产，权利门禁同时阻断其内部内容和公开 URL。
+
+`restore()` 只有在 Provider 仍能 `stat` 到原对象时才清除隔离状态并写审计；位置或字节缺失时保持软删除，避免把空对象重新暴露为可用媒体。重复 restore 返回 `already_active=true`。
+
+### 15.2 物理清理的失败关闭条件
+
+`purge()` 仅在保留期已到期时执行，并在每次调用时重新完成以下检查；任一失败都抛出 `MediaPurgeBlocked`、保留字节与元数据，并记录 `purge_attempts`、`last_purge_error` 和 `purge_failed` 审计：
+
+1. 没有被 `PlaybackResource.asset_id` 引用；
+2. 没有派生资产通过 `MediaAsset.derived_from_asset_id` 引用；
+3. 没有被 `RecordingVersion.primary_asset_id` 或 `ScoreEdition.primary_asset_id` 设为主资产；
+4. 存在带非空 `object_key` 的 StorageLocation，禁止无位置时直接硬删元数据；
+5. 构造服务时显式注入了独立备份 `backup_verifier(asset, location)`，且本次真实校验返回严格的 `True`。未配置、返回其他值或校验异常均失败关闭，不接受调用方传入的 `backup_verified=True` 代替校验。
+
+当前仓库只定义校验器注入边界和临时目录测试实现，**尚未实现生产备份系统或生产校验器**。因此默认构造的服务不能物理清理，这是有意的安全默认值，不代表备份能力已完成。
+
+### 15.3 中断恢复与幂等
+
+Provider 删除失败时不删除数据库行，持久化错误后可重试。若字节删除成功而数据库 commit 或 purge 审计失败，事务回滚后资产仍保持软删除；后续 purge 会重新检查引用和独立备份，Provider 返回对象已不存在时按幂等删除处理，只补完数据库清理。此期间 restore 仍拒绝缺失对象，不会制造可用假象。
+
+成功 purge 的数据行删除与 `purge` 审计在同一事务提交。重复 purge 只有找到该资产已提交的 purge 审计时才返回 `already_purged=true`；不存在的随机 ID 仍抛出 `KeyError`，不会伪造成功。
+
+### 15.4 迁移与运维边界
+
+Alembic `b7f2a9c4d601` 只增加生命周期字段、约束与到期索引，不迁移、改名或删除任何媒体。`purge_due()` 是可由受控清理任务调用的 worker 入口，单项失败不阻断其他项；**它不是生产调度器，也尚未提供多 worker 分布式锁、引用检查与并发写入之间的串行化保证**。生产启用前必须接入真实独立备份校验、调度与并发控制，并在隔离环境完成恢复演练。媒体删除 HTTP API 仍未开放。

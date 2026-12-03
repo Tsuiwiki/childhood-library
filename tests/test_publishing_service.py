@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -84,7 +84,7 @@ def make_payload(clearance: RightsClearance = CLEARANCE):
         audit_log_present=False,  # command supplies its own transactional audit
         required_use="publication",
         territory="CN",
-        today=TODAY,
+        evaluation_date=TODAY,
     )
 
 
@@ -98,6 +98,54 @@ def test_publish_command_uses_full_gate_and_writes_audit():
     assert session.work.publication_status == "published"
     assert [entry.action for entry in session.audit_logs] == ["publish"]
     assert session.audit_logs[0].after["territory"] == "CN"
+    assert session.audit_logs[0].after["evaluation_date"] == "2026-11-29"
+    assert session.audit_logs[0].after["evaluation_date_timezone"] == "UTC"
+
+
+def test_publish_command_derives_utc_date_from_aware_clock():
+    session = FakeSession(make_work())
+    clock = lambda: datetime(  # noqa: E731
+        2026, 11, 29, 20, 30, tzinfo=timezone(timedelta(hours=-5))
+    )
+    service = PublicationService(session, actor="editor", clock=clock)
+    payload = replace(make_payload(), evaluation_date=None)
+
+    result = service.publish_work(session.work.work_id, payload)
+
+    assert result.allowed is True
+    assert session.audit_logs[0].after["evaluation_date"] == "2026-11-30"
+
+
+def test_publish_command_uses_utc_not_the_clocks_local_calendar_date():
+    session = FakeSession(make_work())
+    clock = lambda: datetime(  # noqa: E731
+        2026, 11, 29, 20, 30, tzinfo=timezone(timedelta(hours=-5))
+    )
+    service = PublicationService(session, actor="editor", clock=clock)
+    payload = replace(
+        make_payload(replace(CLEARANCE, valid_until=TODAY)), evaluation_date=None
+    )
+
+    with pytest.raises(PublicationRejected):
+        service.publish_work(session.work.work_id, payload)
+
+    assert session.work.publication_status == "draft"
+    assert session.audit_logs == []
+
+
+def test_publish_command_rejects_naive_clock_before_mutation():
+    session = FakeSession(make_work())
+    service = PublicationService(
+        session, actor="editor", clock=lambda: datetime(2026, 11, 29, 12, 0)
+    )
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        service.publish_work(
+            session.work.work_id, replace(make_payload(), evaluation_date=None)
+        )
+
+    assert session.work.publication_status == "draft"
+    assert session.audit_logs == []
 
 
 @pytest.mark.parametrize(

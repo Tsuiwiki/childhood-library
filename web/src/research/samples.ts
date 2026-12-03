@@ -57,7 +57,16 @@ export interface ResearchSample extends ResearchVersion {
 export const researchSamples = sampleRecords as ResearchSample[]
 
 export function sampleCategory(sample: ResearchVersion): 'internal' | 'generated' | 'open' | 'unclassified' {
-  return sample.sampleType ?? 'unclassified'
+  switch (sample.sampleType) {
+    case 'internal':
+    case 'generated':
+    case 'open':
+    case 'unclassified':
+      return sample.sampleType
+    default:
+      // JSON is runtime input: unknown values must never fall through to open.
+      return 'unclassified'
+  }
 }
 
 export function sourceLabel(sample: ResearchVersion): string {

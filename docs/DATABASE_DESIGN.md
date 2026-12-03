@@ -1,8 +1,8 @@
 # 数据库设计 · DATABASE_DESIGN
 
-- 文档状态：Design Baseline（概念设计定稿；T-06 已按本文实装，定型与取舍见 §9）
-- 版本：v0.2
-- 日期：2026-11-19
+- 文档状态：Design Baseline（概念设计定稿；T-06 与 R0 安全整改已实装，定型与取舍见 §9）
+- 版本：v0.3
+- 日期：2026-11-29
 - 范围：儿童音乐馆 MVP 的关系模型；故事馆 / 诗词馆复用通用层
 - 依据：[DATA_MODEL.md](DATA_MODEL.md)（跨馆通用层）、[MUSIC_LIBRARY_IMPLEMENTATION_PLAN.md §3](MUSIC_LIBRARY_IMPLEMENTATION_PLAN.md)（音乐领域层）、[MUSIC_LIBRARY_V1.md L164-L168](MUSIC_LIBRARY_V1.md)（作品与录音版本分离）
 
@@ -112,7 +112,7 @@ MediaAsset ──< StorageLocation        (local / COS / BOS，供应商中立)
 |---|---|
 | 主键 | `asset_id`（不依赖供应商） |
 | 关联 | `work_id` / `version_id` 可空以支持通用素材；`rights_record_id` |
-| 字段 | `asset_role`、`media_type`、`mime_type`、`file_extension`、`file_size_bytes`、`duration_ms`、`width/height`、`checksum_sha256`、`publication_status` [MEDIA_ASSET_DESIGN.md L123-L133] |
+| 字段 | `asset_role`、`media_type`、`mime_type`、`file_extension`、`file_size_bytes`、`duration_ms`、`width/height`、`checksum_sha256`、`publication_status`；R0 新增 `deleted_at`、`purge_after`、`purge_attempts`、`last_purge_error` 支持可恢复删除 [MEDIA_ASSET_DESIGN.md](MEDIA_ASSET_DESIGN.md) |
 | 唯一性 | `UNIQUE(checksum_sha256, file_size_bytes)` 用于重复检测（不作硬拒绝，需人工确认） |
 | 校验 | `publication_status=published` 必须有 `rights_status=verified` 的 `RightsRecord`；`checksum` 与存储实测不一致时禁用播放 |
 
@@ -164,10 +164,12 @@ access_method:    none → source_link / official_embed / licensed_media / own_o
 **发布门禁**（应用层 + 数据库约束双重）：`publication_status → published` 要求
 
 1. 作品 `quality_status=suitable`；
-2. 所有待公开的 `WorkVersion.lyrics_text`、`ScoreEdition`、`MediaAsset` 均有 `rights_status=verified` 的 `RightsRecord`；
-3. 对应 `PlaybackResource.review_status=approved`；
-4. `EditorialReview` 存在且 `conclusion` 非「暂不推荐」；
+2. 所有待公开对象至少有一条 `rights_status=verified` 的完整 `RightsRecord`，同时匹配发布用途、地区与有效期，不得折叠成 `rights_verified` 布尔值；
+3. 对应 `PlaybackResource.review_status=approved`，启用嵌入时另需 `embed_allowed=true`；
+4. 存在有约束力的 `EditorialReview` 且 `conclusion` 非「暂不推荐」；AI 建议不算绑定评审；
 5. 全部变更写入 `AuditLog`。
+
+授权日期统一按 **UTC 自然日**评估，`valid_from` 与 `valid_until` 都是包含式边界。纯发布门禁和媒体公开访问门禁必须显式接收 `evaluation_date`，缺失时失败关闭，不读取服务器本地日期。`PublicationService` 可从带时区的 datetime clock 推导 UTC 日期；naive datetime 拒绝，发布审计记录 `evaluation_date` 与 `evaluation_date_timezone=UTC`。
 
 版权待确认的正文或媒体不得被公开接口返回 [DATA_MODEL.md L114]。研究状态推进**不要求**权利状态推进；权利未知不阻止研究登记。
 
@@ -243,7 +245,7 @@ access_method:    none → source_link / official_embed / licensed_media / own_o
 
 ### 9.4 发布门禁的分层
 
-§4 五条门禁的数据库可判定部分落成 CHECK（`published → quality_status=suitable`、媒体发布需 checksum + verified、embed 需许可、官方预览 URL 不得持久化）；**跨对象**部分（逐对象权利记录、播放资源审批、绑定评审、审计留痕）在 `app/domain/publication_gate.py` 实现并由 26 个用例覆盖，**T-09 接入发布命令**。研究状态不在门禁输入中：权利未知不阻止研究登记。
+§4 五条门禁的数据库可判定部分落成 CHECK（`published → quality_status=suitable`、媒体发布需 checksum + verified、embed 需许可、官方预览 URL 不得持久化）；**跨对象**部分在 `app/domain/publication_gate.py` 实现，包括完整权利记录的状态、用途、地区和 UTC 自然日有效期、播放资源审批、绑定评审与审计留痕。`app/domain/publishing.py` 的 `PublicationService.publish_work()` 已接入完整门禁，成功时在同一事务更新发布状态并写入评估日期；失败不发布。`app/media/rights_gate.py` 复用同一权利函数，公开 URL 决策同样要求显式 UTC 评估日期。研究状态不在门禁输入中：权利未知不阻止研究登记。
 
 ### 9.5 实机验证（2026-11-19）
 
@@ -259,3 +261,7 @@ access_method:    none → source_link / official_embed / licensed_media / own_o
 ### 9.6 明确未做
 
 只建表，**不导入任何真实曲目、录音、乐谱、来源或权利结论**；合成结构验证样本全部写在隔离临时库并随库删除；cl-dev 业务表保持为空。`web` / 媒体存储适配器 / 内容导入 / 发布审核流仍属 T-07 及以后。
+
+### 9.7 R0 删除生命周期迁移（2026-11-29）
+
+迁移 `b7f2a9c4d601` 以 `8d6b729f5152` 为父版本，仅新增 4 个删除生命周期字段、2 个 CHECK 和 1 个部分索引，不改写既有媒体行、`object_key` 或存储字节。部署顺序为先迁移数据库，再启动读取这些字段的新应用；回滚由 downgrade 逆序删除索引、约束和字段。物理清理前的引用与独立备份检查由应用服务执行，不新增数据库字段。真实 PostgreSQL 往返验证结果以本轮测试记录为准，不能用 §9.5 的 T-06 历史结果替代。

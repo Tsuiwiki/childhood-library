@@ -25,7 +25,7 @@ def _contains(values: tuple[str, ...], expected: str) -> bool:
 def rights_clearance_is_valid(
     status: str,
     valid_until: date | None = None,
-    today: date | None = None,
+    evaluation_date: date | None = None,
     *,
     valid_from: date | None = None,
     permitted_uses: tuple[str, ...] = (),
@@ -38,7 +38,9 @@ def rights_clearance_is_valid(
     Public actions must supply an explicit purpose and territory. Omitting them
     fails closed instead of preserving the old boolean-style bypass.
     """
-    current = today or date.today()
+    if evaluation_date is None or type(evaluation_date) is not date:
+        return False
+    current = evaluation_date
     if status != RightsStatus.VERIFIED.value:
         return False
     if valid_from is not None and valid_from > current:
@@ -94,7 +96,7 @@ class GateInput:
     audit_log_present: bool = False
     required_use: str = "publication"
     territory: str = ""
-    today: date | None = None
+    evaluation_date: date | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +107,8 @@ class GateResult:
 
 def evaluate_publication_gate(payload: GateInput) -> GateResult:
     issues: list[str] = []
+    if payload.evaluation_date is None:
+        issues.append("evaluation_date (UTC calendar date) is required")
 
     # 1. Aesthetic / quality gate.
     if payload.quality_status != QualityStatus.SUITABLE.value:
@@ -121,7 +125,7 @@ def evaluate_publication_gate(payload: GateInput) -> GateResult:
             rights_clearance_is_valid(
                 clearance.status,
                 clearance.valid_until,
-                payload.today,
+                payload.evaluation_date,
                 valid_from=clearance.valid_from,
                 permitted_uses=clearance.permitted_uses,
                 territory=clearance.territory,

@@ -25,9 +25,10 @@ from app.media.integrity import sha256_path, verify_object
 from app.media.probe import MediaProbe, probe_file
 from app.media.provider import ObjectNotFound, StorageProvider
 from app.models.enums import AssetRole, MediaType, enum_values
-from app.models.media import MediaAsset, StorageLocation
+from app.models.media import MediaAsset, PlaybackResource, StorageLocation
 from app.models.rights import RightsRecord
 from app.models.support import AuditLog
+from app.models.version import RecordingVersion, ScoreEdition
 
 KEY_PREFIX = {
     MediaType.AUDIO.value: "childhood-library/audio/music",
@@ -47,6 +48,10 @@ class MediaFileMissing(Exception):
     """A soft-deleted asset cannot be restored because its bytes are absent."""
 
 
+class MediaPurgeBlocked(Exception):
+    """Physical cleanup is blocked by references, location or backup evidence."""
+
+
 class MediaAssetService:
     def __init__(
         self,
@@ -56,6 +61,7 @@ class MediaAssetService:
         actor: str = "system",
         clock: Callable[[], datetime] | None = None,
         retention_period: timedelta = timedelta(days=30),
+        backup_verifier: Callable[[MediaAsset, StorageLocation], bool] | None = None,
     ) -> None:
         if retention_period < timedelta(0):
             raise ValueError("retention_period cannot be negative")
@@ -64,6 +70,7 @@ class MediaAssetService:
         self.actor = actor
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.retention_period = retention_period
+        self.backup_verifier = backup_verifier
 
     @staticmethod
     def object_key_for(
@@ -310,14 +317,92 @@ class MediaAssetService:
             raise
         return {"asset_id": str(asset_id), "restored": True, "already_active": False}
 
-    def purge(self, asset_id: uuid.UUID, *, now: datetime | None = None) -> dict:
-        """Physically remove a due asset, with idempotent database finalization.
+    def _live_purge_reference(self, asset_id: uuid.UUID) -> str | None:
+        checks = (
+            (
+                "playback_resources",
+                select(PlaybackResource.resource_id).where(
+                    PlaybackResource.asset_id == asset_id
+                ),
+            ),
+            (
+                "derived media_assets",
+                select(MediaAsset.asset_id).where(
+                    MediaAsset.derived_from_asset_id == asset_id
+                ),
+            ),
+            (
+                "recording_versions.primary_asset_id",
+                select(RecordingVersion.recording_version_id).where(
+                    RecordingVersion.primary_asset_id == asset_id
+                ),
+            ),
+            (
+                "score_editions.primary_asset_id",
+                select(ScoreEdition.score_edition_id).where(
+                    ScoreEdition.primary_asset_id == asset_id
+                ),
+            ),
+        )
+        for label, query in checks:
+            if self.session.scalar(query.limit(1)) is not None:
+                return label
+        return None
 
-        If the database commit fails after byte removal, rollback leaves the row
-        soft-deleted. A retry treats an already absent object as success and
-        finalizes the database cleanup; restore refuses that missing object.
+    def _record_purge_failure(
+        self, asset: MediaAsset, asset_id: uuid.UUID, before: dict, exc: Exception
+    ) -> None:
+        asset.purge_attempts += 1
+        asset.last_purge_error = str(exc)[:4000]
+        try:
+            self.session.add(
+                AuditLog(
+                    entity_type="media_asset",
+                    entity_id=asset_id,
+                    action="purge_failed",
+                    actor=self.actor,
+                    before=before,
+                    after={
+                        "purge_attempts": asset.purge_attempts,
+                        "error": asset.last_purge_error,
+                    },
+                )
+            )
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
+
+    def purge(self, asset_id: uuid.UUID, *, now: datetime | None = None) -> dict:
+        """Physically remove a due asset only after all safety checks pass.
+
+        Every call re-checks inbound references and an independently stored
+        backup. A database failure after byte removal leaves the row quarantined;
+        a later retry treats an absent provider object as idempotent success.
+        A committed purge audit distinguishes a repeated purge from an unknown ID.
         """
-        asset, location = self._pair(asset_id)
+        try:
+            asset, location = self._pair(asset_id)
+        except KeyError:
+            completed = self.session.scalar(
+                select(AuditLog.audit_id)
+                .where(
+                    AuditLog.entity_type == "media_asset",
+                    AuditLog.entity_id == asset_id,
+                    AuditLog.action == "purge",
+                )
+                .limit(1)
+            )
+            if completed is None:
+                raise
+            return {
+                "asset_id": str(asset_id),
+                "deleted": True,
+                "purged": True,
+                "already_purged": True,
+                "object_removed": False,
+            }
+
         current = now or self.clock()
         if asset.deleted_at is None or asset.purge_after is None:
             raise ValueError("asset must be soft-deleted before purge")
@@ -327,29 +412,30 @@ class MediaAssetService:
         before = self.view(asset, location)
         removed = False
         try:
-            if location is not None and location.object_key:
-                removed = self.provider.delete(location.object_key)
-        except Exception as exc:
-            asset.purge_attempts += 1
-            asset.last_purge_error = str(exc)[:4000]
-            try:
-                self.session.add(
-                    AuditLog(
-                        entity_type="media_asset",
-                        entity_id=asset_id,
-                        action="purge_failed",
-                        actor=self.actor,
-                        before=before,
-                        after={
-                            "purge_attempts": asset.purge_attempts,
-                            "error": asset.last_purge_error,
-                        },
-                    )
+            reference = self._live_purge_reference(asset_id)
+            if reference is not None:
+                raise MediaPurgeBlocked(
+                    "asset is still referenced by %s" % reference
                 )
-                self.session.commit()
-            except Exception:
-                self.session.rollback()
-                raise
+            if location is None or not location.object_key:
+                raise MediaPurgeBlocked(
+                    "asset has no usable storage location; metadata is preserved"
+                )
+            if self.backup_verifier is None:
+                raise MediaPurgeBlocked(
+                    "an independent backup verifier is required before purge"
+                )
+            try:
+                backup_verified = self.backup_verifier(asset, location)
+            except Exception as exc:
+                raise MediaPurgeBlocked(
+                    "independent backup verification could not complete: %s" % exc
+                ) from exc
+            if backup_verified is not True:
+                raise MediaPurgeBlocked("independent backup verification failed")
+            removed = self.provider.delete(location.object_key)
+        except Exception as exc:
+            self._record_purge_failure(asset, asset_id, before, exc)
             raise
 
         try:
@@ -361,7 +447,11 @@ class MediaAssetService:
                     action="purge",
                     actor=self.actor,
                     before=before,
-                    after={"object_removed": removed},
+                    after={
+                        "object_removed": removed,
+                        "backup_verified": True,
+                        "references_checked": True,
+                    },
                 )
             )
             self.session.commit()
@@ -372,6 +462,7 @@ class MediaAssetService:
             "asset_id": str(asset_id),
             "deleted": True,
             "purged": True,
+            "already_purged": False,
             "object_removed": removed,
         }
 

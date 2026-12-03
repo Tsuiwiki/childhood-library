@@ -31,7 +31,7 @@ FULLY_CLEARED = MediaAccessInput(
     rights_territory=("CN",),
     required_use="public_playback",
     territory="CN",
-    today=TODAY,
+    evaluation_date=TODAY,
 )
 
 
@@ -46,13 +46,21 @@ def test_research_registration_is_never_blocked():
 
 def test_default_asset_does_not_get_public_url():
     decision = evaluate_media_access(
-        MediaAccessInput(checksum_sha256=CHECKSUM, today=TODAY)
+        MediaAccessInput(checksum_sha256=CHECKSUM, evaluation_date=TODAY)
     )
     assert decision.internal_content is True
     assert decision.public_url is False
     assert any("verified rights" in issue for issue in decision.issues)
     with pytest.raises(MediaAccessDenied):
         require_public_url(decision)
+
+
+def test_public_url_requires_an_explicit_utc_calendar_date():
+    payload = MediaAccessInput(**{**FULLY_CLEARED.__dict__, "evaluation_date": None})
+    decision = evaluate_media_access(payload)
+    assert decision.internal_content is True
+    assert decision.public_url is False
+    assert any("evaluation_date" in issue and "UTC" in issue for issue in decision.issues)
 
 
 def test_fully_cleared_asset_allows_public_url():

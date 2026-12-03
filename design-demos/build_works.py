@@ -73,7 +73,10 @@ def clean(value):
 
 
 def sample_category(record):
-    return record.get("sampleType", "unclassified")
+    value = record.get("sampleType")
+    if value in ("internal", "generated", "open", "unclassified"):
+        return value
+    return "unclassified"
 
 
 def theme_for(work_id, work_type, note):

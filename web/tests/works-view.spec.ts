@@ -114,6 +114,39 @@ describe('WorksView audio integration', () => {
     expect(temporary.license).toBe('CC BY 4.0')
   })
 
+  it.each([null, 'OPEN', ' open ', 'unknown', 42, true, {}, ['open']])(
+    'keeps illegal runtime sampleType %j out of open labels, filters and styling',
+    async (value) => {
+      const record = sampleRecords.find((sample) => sample.id === 'EN-T01')
+      if (!record) throw new Error('Missing fixture EN-T01')
+      Reflect.set(record, 'sampleType', value)
+      const runtimeRecord = record as unknown as ResearchVersion
+      const wrapper = mountWorks()
+      try {
+        expect(sampleCategory(runtimeRecord)).toBe('unclassified')
+        expect(sourceLabel(runtimeRecord)).toBe('未分类录音 · 权利待核验')
+        expect(rightsNote(runtimeRecord)).toContain('不得视为开放许可素材')
+
+        await wrapper.find('input[type="search"]').setValue('EN-T01')
+        const filters = wrapper.findAll('.category-filters button')
+        await filters.find((button) => button.text() === '开放许可')!.trigger('click')
+        expect(wrapper.find('.no-results').exists()).toBe(true)
+
+        await filters.find((button) => button.text() === '未分类 · 待核验')!.trigger('click')
+        expect(wrapper.find('[data-work="EN-T01"]').exists()).toBe(true)
+        await wrapper.find('[data-work-detail="EN-T01"]').trigger('click')
+        await flushPromises()
+        const panel = wrapper.find('.sample-audio-panel')
+        expect(panel.classes()).toContain('is-unclassified')
+        expect(panel.classes()).not.toContain('is-open')
+        expect(panel.find('button').text()).toBe('试听未分类录音')
+      } finally {
+        wrapper.unmount()
+        Reflect.deleteProperty(record, 'sampleType')
+      }
+    },
+  )
+
   it.each(['EN-T01', 'EN-T02', 'EN-T03'])(
     'filters %s out of open and into unclassified without adding sampleType',
     async (id) => {

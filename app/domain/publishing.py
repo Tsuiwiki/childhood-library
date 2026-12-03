@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import replace
+from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -38,9 +40,26 @@ def clearance_from_record(record: RightsRecord) -> RightsClearance:
 
 
 class PublicationService:
-    def __init__(self, session: Session, *, actor: str) -> None:
+    def __init__(
+        self,
+        session: Session,
+        *,
+        actor: str,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
         self.session = session
         self.actor = actor
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+
+    def _utc_evaluation_date(self) -> date:
+        current = self.clock()
+        if (
+            not isinstance(current, datetime)
+            or current.tzinfo is None
+            or current.utcoffset() is None
+        ):
+            raise ValueError("publication clock must return a timezone-aware datetime")
+        return current.astimezone(timezone.utc).date()
 
     def publish_work(self, work_id: uuid.UUID, payload: GateInput) -> GateResult:
         """Evaluate the complete gate, then publish and audit in one transaction.
@@ -57,6 +76,11 @@ class PublicationService:
             payload,
             quality_status=work.quality_status,
             audit_log_present=True,
+            evaluation_date=(
+                payload.evaluation_date
+                if payload.evaluation_date is not None
+                else self._utc_evaluation_date()
+            ),
         )
         result = evaluate_publication_gate(effective)
         if not result.allowed:
@@ -76,6 +100,8 @@ class PublicationService:
                         "publication_status": work.publication_status,
                         "required_use": payload.required_use,
                         "territory": payload.territory,
+                        "evaluation_date": effective.evaluation_date.isoformat(),
+                        "evaluation_date_timezone": "UTC",
                     },
                 )
             )

@@ -15,9 +15,14 @@ pytest.importorskip("sqlalchemy")
 
 from app.media.local import LocalStorageAdapter  # noqa: E402
 from app.media.provider import ObjectNotFound  # noqa: E402
-from app.media.service import MediaAssetService, MediaFileMissing  # noqa: E402
-from app.models.media import MediaAsset, StorageLocation  # noqa: E402
+from app.media.service import (  # noqa: E402
+    MediaAssetService,
+    MediaFileMissing,
+    MediaPurgeBlocked,
+)
+from app.models.media import MediaAsset, PlaybackResource, StorageLocation  # noqa: E402
 from app.models.support import AuditLog  # noqa: E402
+from app.models.version import RecordingVersion, ScoreEdition  # noqa: E402
 
 NOW = datetime(2026, 11, 29, 4, 0, tzinfo=timezone.utc)
 OBJECT_KEY = "unit-tests/a09/asset.bin"
@@ -46,6 +51,8 @@ class FakeSession:
         self.fail_audit_actions: set[str] = set()
         self.rollback_count = 0
         self.queries: list[object] = []
+        self.references: dict[type, list[object]] = {}
+        self.backup_checks = 0
         self._snapshot()
 
     def _snapshot(self) -> None:
@@ -61,11 +68,23 @@ class FakeSession:
 
     def get(self, model, asset_id):
         assert model is MediaAsset
-        assert asset_id == self.asset.asset_id
-        return None if self.hard_deleted else self.asset
+        if self.hard_deleted or asset_id != self.asset.asset_id:
+            return None
+        return self.asset
 
-    def scalar(self, _query):
-        return self.location
+    def scalar(self, query):
+        descriptions = query.column_descriptions
+        if len(descriptions) != 1:
+            raise AssertionError("unexpected scalar query")
+        model = descriptions[0]["entity"]
+        if model is StorageLocation:
+            return self.location
+        if model is AuditLog:
+            return next(
+                (entry for entry in self.audit_logs if entry.action == "purge"), None
+            )
+        rows = self.references.get(model, [])
+        return rows[0] if rows else None
 
     def scalars(self, query):
         self.queries.append(query)
@@ -148,12 +167,27 @@ def media(tmp_path: Path):
         checksum_sha256="a" * 64,
     )
     session = FakeSession(asset, location)
+    backup = tmp_path / "independent-backup" / OBJECT_KEY
+    backup.parent.mkdir(parents=True)
+    backup.write_bytes(PAYLOAD)
+
+    def verify_independent_backup(verified_asset, verified_location):
+        session.backup_checks += 1
+        return (
+            verified_asset is asset
+            and verified_location is location
+            and verified_location.object_key == OBJECT_KEY
+            and backup.is_file()
+            and backup.read_bytes() == PAYLOAD
+        )
+
     service = MediaAssetService(
         provider,
         session,
         actor="a09-test",
         clock=lambda: NOW,
         retention_period=timedelta(days=30),
+        backup_verifier=verify_independent_backup,
     )
     return service, session, asset, provider
 
@@ -207,6 +241,25 @@ def test_soft_delete_preserves_bytes_and_can_be_restored(media):
     assert [entry.action for entry in session.audit_logs] == ["soft_delete", "restore"]
 
 
+def test_repeated_soft_delete_and_restore_are_idempotent(media):
+    service, session, asset, provider = media
+
+    first = service.delete(asset.asset_id)
+    second = service.delete(asset.asset_id)
+
+    assert first["already_deleted"] is False
+    assert second["already_deleted"] is True
+    assert second["purge_after"] == first["purge_after"]
+    assert [entry.action for entry in session.audit_logs] == ["soft_delete"]
+
+    assert service.restore(asset.asset_id)["restored"] is True
+    repeated = service.restore(asset.asset_id)
+    assert repeated == {"asset_id": str(asset.asset_id), "restored": False, "already_active": True}
+    assert [entry.action for entry in session.audit_logs] == ["soft_delete", "restore"]
+    with provider.get(OBJECT_KEY) as handle:
+        assert handle.read() == PAYLOAD
+
+
 def test_restore_refuses_to_make_a_missing_object_visible(media):
     service, session, asset, provider = media
     service.delete(asset.asset_id)
@@ -228,6 +281,93 @@ def test_purge_before_retention_deadline_does_not_touch_bytes(media):
     with provider.get(OBJECT_KEY) as handle:
         assert handle.read() == PAYLOAD
     assert session.hard_deleted is False
+
+
+@pytest.mark.parametrize(
+    "model,expected_reference",
+    [
+        (PlaybackResource, "playback_resources"),
+        (MediaAsset, "derived media_assets"),
+        (RecordingVersion, "recording_versions"),
+        (ScoreEdition, "score_editions"),
+    ],
+)
+def test_purge_blocks_every_live_asset_reference(
+    media, model, expected_reference
+):
+    service, session, asset, provider = media
+    session.references[model] = [object()]
+    service.delete(asset.asset_id, purge_after=NOW)
+
+    with pytest.raises(MediaPurgeBlocked, match=expected_reference):
+        service.purge(asset.asset_id, now=NOW)
+
+    assert session.hard_deleted is False
+    assert session.backup_checks == 0
+    assert asset.purge_attempts == 1
+    assert expected_reference in asset.last_purge_error
+    assert session.audit_logs[-1].action == "purge_failed"
+    with provider.get(OBJECT_KEY) as handle:
+        assert handle.read() == PAYLOAD
+
+
+def test_purge_requires_an_explicit_independent_backup_verifier(media):
+    service, session, asset, provider = media
+    service.backup_verifier = None
+    service.delete(asset.asset_id, purge_after=NOW)
+
+    with pytest.raises(MediaPurgeBlocked, match="backup verifier"):
+        service.purge(asset.asset_id, now=NOW)
+
+    assert session.hard_deleted is False
+    assert session.backup_checks == 0
+    with provider.get(OBJECT_KEY) as handle:
+        assert handle.read() == PAYLOAD
+
+
+def test_purge_blocks_when_independent_backup_verification_fails(media):
+    service, session, asset, provider = media
+    service.backup_verifier = lambda _asset, _location: False
+    service.delete(asset.asset_id, purge_after=NOW)
+
+    with pytest.raises(MediaPurgeBlocked, match="backup verification failed"):
+        service.purge(asset.asset_id, now=NOW)
+
+    assert session.hard_deleted is False
+    with provider.get(OBJECT_KEY) as handle:
+        assert handle.read() == PAYLOAD
+
+
+def test_purge_blocks_when_backup_verifier_raises(media):
+    service, session, asset, provider = media
+
+    def unavailable_backup(_asset, _location):
+        raise OSError("independent backup unavailable")
+
+    service.backup_verifier = unavailable_backup
+    service.delete(asset.asset_id, purge_after=NOW)
+
+    with pytest.raises(MediaPurgeBlocked, match="backup unavailable"):
+        service.purge(asset.asset_id, now=NOW)
+
+    assert session.hard_deleted is False
+    assert "backup unavailable" in asset.last_purge_error
+    with provider.get(OBJECT_KEY) as handle:
+        assert handle.read() == PAYLOAD
+
+
+def test_purge_without_storage_location_fails_closed(media):
+    service, session, asset, provider = media
+    session.location = None
+    service.delete(asset.asset_id, purge_after=NOW)
+
+    with pytest.raises(MediaPurgeBlocked, match="storage location"):
+        service.purge(asset.asset_id, now=NOW)
+
+    assert session.hard_deleted is False
+    assert session.backup_checks == 0
+    with provider.get(OBJECT_KEY) as handle:
+        assert handle.read() == PAYLOAD
 
 
 def test_purge_provider_failure_is_recorded_and_retried(media):
@@ -276,6 +416,34 @@ def test_purge_database_failure_leaves_retryable_soft_deleted_row(media):
     assert result["object_removed"] is False
     assert result["purged"] is True
     assert session.hard_deleted is True
+
+
+def test_repeated_purge_uses_committed_audit_for_idempotent_result(media):
+    service, session, asset, provider = media
+    service.delete(asset.asset_id, purge_after=NOW)
+
+    first = service.purge(asset.asset_id, now=NOW)
+    second = service.purge(asset.asset_id, now=NOW)
+
+    assert first["purged"] is True
+    assert first["already_purged"] is False
+    assert second == {
+        "asset_id": str(asset.asset_id),
+        "deleted": True,
+        "purged": True,
+        "already_purged": True,
+        "object_removed": False,
+    }
+    assert [entry.action for entry in session.audit_logs].count("purge") == 1
+    with pytest.raises(ObjectNotFound):
+        provider.get(OBJECT_KEY)
+
+
+def test_purge_unknown_asset_does_not_fabricate_an_idempotent_success(media):
+    service, _session, _asset, _provider = media
+
+    with pytest.raises(KeyError):
+        service.purge(uuid.uuid4(), now=NOW)
 
 
 def test_purge_audit_failure_does_not_report_success(media):

@@ -44,7 +44,7 @@ class MediaAccessInput:
     is_deleted: bool = False
     embed_enabled: bool = False
     embed_allowed: bool = False
-    today: date | None = None
+    evaluation_date: date | None = None
 
 
 @dataclass(frozen=True)
@@ -83,12 +83,14 @@ def evaluate_media_access(payload: MediaAccessInput) -> MediaAccessDecision:
     internal_content = not internal_issues
 
     # 2. Public URL issuance builds on top of internal_content.
+    if payload.evaluation_date is None:
+        public_issues.append("evaluation_date (UTC calendar date) is required")
     if not internal_content:
         public_issues.extend("internal content blocked: %s" % i for i in internal_issues)
     if not rights_clearance_is_valid(
         payload.rights_status,
         payload.rights_valid_until,
-        payload.today,
+        payload.evaluation_date,
         valid_from=payload.rights_valid_from,
         permitted_uses=payload.rights_permitted_uses,
         territory=payload.rights_territory,

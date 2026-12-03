@@ -41,7 +41,7 @@ def approved_payload(**overrides):
         audit_log_present=True,
         required_use="publication",
         territory="CN",
-        today=TODAY,
+        evaluation_date=TODAY,
     )
     base.update(overrides)
     return GateInput(**base)
@@ -51,6 +51,12 @@ def test_full_gate_passes():
     result = evaluate_publication_gate(approved_payload())
     assert result.allowed is True
     assert result.issues == ()
+
+
+def test_gate_requires_an_explicit_utc_calendar_date():
+    result = evaluate_publication_gate(approved_payload(evaluation_date=None))
+    assert result.allowed is False
+    assert any("evaluation_date" in issue and "UTC" in issue for issue in result.issues)
 
 
 def test_gate_rejects_unsuitable_quality():
@@ -131,7 +137,7 @@ def valid_rights(**overrides):
         status="verified",
         valid_from=TODAY,
         valid_until=TODAY,
-        today=TODAY,
+        evaluation_date=TODAY,
         permitted_uses=("publication",),
         territory=("CN",),
         required_use="publication",
@@ -143,6 +149,7 @@ def valid_rights(**overrides):
 
 def test_rights_clearance_checks_inclusive_dates_use_and_territory():
     assert valid_rights() is True
+    assert valid_rights(evaluation_date=None) is False
     assert valid_rights(valid_from=None, valid_until=None) is True
     assert valid_rights(valid_from=TODAY + timedelta(days=1)) is False
     assert valid_rights(valid_until=TODAY - timedelta(days=1)) is False
