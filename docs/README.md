@@ -24,7 +24,6 @@
 - [经典歌曲目录](CLASSIC_SONGS_CATALOG.md)：首批精选候选。
 - [逐曲研究记录](research/)：单曲证据、版本线索和研究批次。
 - `design-demos/*.json`、`web/src/research/`：现有原型与前端研究数据；迁移完成前保持兼容，不能擅自删除或覆盖。
-- [资产盘点报告](reports/)：只读盘点结果和校验报告。
 
 目录条目、作品资料、录音版本、可播放音源、歌词/曲谱资料必须分开计数。
 
@@ -38,9 +37,11 @@
 | [migrations/README.md](../migrations/README.md) | 数据库迁移流程 |
 | [scripts/](../scripts/) | 资产清单与媒体完整性工具 |
 
-## 4. 历史方案与状态报告
+## 4. 历史方案、审计与状态报告
 
 `MUSIC_LIBRARY_*_PLAN.md`、`*_V1.md`、`IMPLEMENTATION_ROADMAP.md`、`ROADMAP.md`、`PROJECT_AUDIT.md`、`PROJECT_DIRECTORY_CLEANUP_PLAN.md` 等属于历史讨论、阶段计划或审计快照。
+
+[盘点、审计与校验报告](reports/) 保存带日期的只读快照，包括资产盘点、代码审计和校验结果。它们记录特定基线，不是当前需求、架构或实施指令；后续状态以最新代码、测试和复核结果为准。
 
 - 仅用于追溯背景，不是当前需求或实施指令。
 - 不再新增同类平行文档。
