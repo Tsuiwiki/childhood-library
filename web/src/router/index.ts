@@ -47,6 +47,8 @@ const pageTitles: Record<string, string> = {
   music: '儿童音乐馆',
   'music-sources': '儿歌音源链接',
   'music-catalog': '百年儿歌目录',
+  'api-catalog': '已发布作品',
+  'api-catalog-detail': '已发布作品详情',
   story: '儿童故事馆',
   poetry: '古诗词馆',
   specialty: '音乐专题',

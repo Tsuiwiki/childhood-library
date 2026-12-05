@@ -33,7 +33,7 @@ export const audioLinkBatches: Record<string, { title: string; path: string }> =
   '11': { title: '批次 11 · 广播合唱团', path: 'docs/research/CHINESE_CHILDRENS_SONGS_BATCH_11_BROADCAST_CHOIRS.md' },
   '12': { title: '批次 12 · 唱片档案', path: 'docs/research/CHINESE_CHILDRENS_SONGS_BATCH_12_CHINA_RECORDS_ARCHIVES.md' },
   '13': { title: '批次 13 · 中国唱片历史发行', path: 'docs/research/CHINESE_CHILDRENS_SONGS_BATCH_13_CHINA_RECORDS_CLASSICS.md' },
-  '14': { title: '批次 14 · 1970 年代历史唱片与《金色年', path: 'docs/research/CHINESE_CHILDRENS_SONGS_BATCH_14_RADIO_CHOIR_ARCHIVES.md' },
+  '14': { title: '批次 14 · 1970 年代历史唱片与《金色年华》逐曲入口', path: 'docs/research/CHINESE_CHILDRENS_SONGS_BATCH_14_RADIO_CHOIR_ARCHIVES.md' },
   '15': { title: '批次 15 · 图书馆逐曲音频与曲谱入口', path: 'docs/research/CHINESE_CHILDRENS_SONGS_BATCH_15_AUDIO_SCORE_SOURCES.md' },
   '16': { title: '批次 16 · 清华馆藏童声唱片与正规曲谱目录', path: 'docs/research/CHINESE_CHILDRENS_SONGS_BATCH_16_LIBRARY_AUDIO_SCORE_CATALOGS.md' },
   '17': { title: '批次 17 · 出版曲集目录扩展与示范音频线索', path: 'docs/research/CHINESE_CHILDRENS_SONGS_BATCH_17_PUBLISHED_SCORE_CATALOGS.md' },
@@ -158,6 +158,22 @@ export const audioSourceLinks: AudioLinkRecord[] = [
   { id: '13-12', title: '营火晚会', version: '中央人民广播电台少年广播合唱团 · 1979', platform: 'Apple Music', url: 'https://music.apple.com/us/album/营火熊熊-ep/6793393064', note: 'EP 内逐曲试听，1:07；非独立单曲页。', kind: 'album', batch: '13' },
   { id: '13-13', title: '让我们荡起双桨', version: '中央人民广播电台少年儿童合唱团 · 1971', platform: 'Apple Music', url: 'https://music.apple.com/us/album/中国电影百年歌曲精萃/1888431701', note: '电影《祖国的花朵》插曲，合辑内逐曲试听 2:22；与电影原声是否同版本待核。', kind: 'album', batch: '13' },
   { id: '13-14', title: '共产儿童团歌', version: '中央人民广播电台少年儿童合唱团 · 1971', platform: 'Apple Music', url: 'https://music.apple.com/us/album/中国电影百年歌曲精萃/1888431701', note: '合辑内逐曲试听 1:52；发行年不能直接当作首次录音时间。', kind: 'album', batch: '13' },
+  // 批次 14：只登记平台发行页与逐曲试听入口；第三方上传、目录聚合与档案检索留在研究文档里。
+  // 14-08..14-13 共用《绣红星》EP 专辑页是刻意的：它们是专辑内逐曲试听入口，不是独立单曲页。
+  { id: '14-01', title: '我们是共产主义接班人（1966 中国唱片）', version: '海南民族歌舞团乐队、中央人民广播电台少年广播合唱团等', platform: 'Apple Music', url: 'https://music.apple.com/us/album/我们是共产主义接班人/1888435420', note: '1966 年专辑页，8 首曲目约 14 分钟，℗ 1966 中国唱片；曲目与演唱分工需以唱片标签复核。', kind: 'album', batch: '14' },
+  { id: '14-02', title: '泉水（Single）', version: '中国唱片 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/泉水-single/1888435298', note: '1970 年 2 首曲目约 8 分钟；曲目名称、演唱分工及录音日期尚待核。', kind: 'album', batch: '14' },
+  { id: '14-03', title: '祖国颂歌（Single）', version: '中央人民广播电台少年广播合唱团 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/祖国颂歌-single/1888447021', note: '1970 年 2 首曲目约 5 分钟；平台摘要未显示完整曲目表，需逐项核验。', kind: 'album', batch: '14' },
+  { id: '14-04', title: '绣红星（EP）', version: '中央人民广播电台少年广播合唱团、李伟、王臣 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/绣红星-ep/6793390117', note: '1970 年 6 首曲目、逐曲曲目表与平台试听入口；发行年份不等于录音年份。', kind: 'album', batch: '14' },
+  { id: '14-05', title: '绿色的祖国', version: '《金色年华》· ℗ 1983 中国唱片', platform: 'Spotify', url: 'https://open.spotify.com/track/7ahamHyScmFzImchuTJF7c', note: '独立曲目页，时长 1:50；页面用于辨认专辑身份，不代表已下载或获授权。', kind: 'recording', batch: '14' },
+  { id: '14-06', title: '白帆', version: '中央人民广播电台少年儿童合唱团 ·《金色年华》', platform: '酷狗音乐', url: 'https://www.kugou.com/song-36/9508pe2.html', note: '具体曲目页，约 2:01；歌词与元数据仍需与唱片资料交叉核对。', kind: 'recording', batch: '14' },
+  { id: '14-07', title: '少年，少年，祖国的春天', version: '《金色年华》· 1983 数字发行', platform: 'YouTube Topic', url: 'https://www.youtube.com/watch?v=n6h6MOxQj3Y', note: '平台自动生成曲目页，标注由 Tencent 提供、℗ 1983 中国唱片；不是第三方上传视频。', kind: 'video', batch: '14' },
+  { id: '14-08', title: '向阳花', version: '中央人民广播电台少年广播合唱团 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/绣红星-ep/6793390117', note: 'EP 内逐曲试听，0:56；非独立单曲页。', kind: 'album', batch: '14' },
+  { id: '14-09', title: '海防小民兵', version: '中央人民广播电台少年广播合唱团、李伟 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/绣红星-ep/6793390117', note: 'EP 内逐曲试听，1:06；非独立单曲页。', kind: 'album', batch: '14' },
+  { id: '14-10', title: '绣红星', version: '中央人民广播电台少年广播合唱团 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/绣红星-ep/6793390117', note: 'EP 内逐曲试听，0:41；与同名作品其它版本的身份待核。', kind: 'album', batch: '14' },
+  { id: '14-11', title: '歌声飞向台湾岛', version: '李伟、王臣 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/绣红星-ep/6793390117', note: 'EP 内逐曲试听，1:32；非独立单曲页。', kind: 'album', batch: '14' },
+  { id: '14-12', title: '少年运动员进行曲', version: '中央人民广播电台少年广播合唱团 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/绣红星-ep/6793390117', note: 'EP 内逐曲试听，1:50；非独立单曲页。', kind: 'album', batch: '14' },
+  { id: '14-13', title: '小扁担', version: '李伟、王臣 · 1970', platform: 'Apple Music', url: 'https://music.apple.com/us/album/绣红星-ep/6793390117', note: 'EP 内逐曲试听，0:55；非独立单曲页。', kind: 'album', batch: '14' },
+
   // 批次 15：按 docs/research/ 原文登记的外部来源线索；档案/曲谱/史料类不是可播放音频。
   { id: '15-01', title: '让我们荡起双桨', version: '版本见原档案', platform: '中国曲谱网', url: 'https://www.qupu123.com/shaoer/qizi/p53613.html', note: '标注词：乔羽；曲：刘炽；格式：简谱；页面说明为合唱版本。（批次 15 · L76）', kind: 'archive', batch: '15' },
   { id: '15-02', title: '让我们荡起双桨', version: '版本见原档案', platform: '人人钢琴网', url: 'https://www.everyonepiano.cn/Music-65.html', note: '属于平台编配/整理谱页，需核对谱面完整性及版本适配。（批次 15 · L79）', kind: 'archive', batch: '15' },

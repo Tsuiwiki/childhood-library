@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-export type AudioPlayerKind = 'local' | 'sample'
+export type AudioPlayerKind = 'local' | 'sample' | 'catalog'
 
 export interface AudioPlayerTrack {
   id: string
@@ -111,7 +111,9 @@ async function playAudio(track: AudioPlayerTrack | null) {
     if (serial !== requestSerial || current.value?.id !== track.id) return
     playerError.value = track.kind === 'local'
       ? '无法播放此本地文件。请确认浏览器支持其编码，或替换为其他音频文件。'
-      : '无法播放歌曲录音。请保持 audio 文件夹与 works.html 的相对位置，并确认浏览器支持 MP3、WAV、M4A、MP4 音轨或 FLAC。'
+      : track.kind === 'catalog'
+        ? '无法播放这条已发布录音。请确认该作品仍处于已发布状态，播放入口没有过期。'
+        : '无法播放歌曲录音。请保持 audio 文件夹与 works.html 的相对位置，并确认浏览器支持 MP3、WAV、M4A、MP4 音轨或 FLAC。'
   }
 }
 
@@ -129,7 +131,9 @@ function onAudioError() {
   if (!audio?.getAttribute('src') || !current.value) return
   playerError.value = current.value.kind === 'sample'
     ? '浏览器无法读取开放示例，请确认 audio 文件夹完整且与 works.html 放在一起。'
-    : '浏览器无法解码此本地文件，请替换为支持的音频格式或编码。'
+    : current.value.kind === 'catalog'
+      ? '浏览器无法读取该播放入口，请确认作品仍处于已发布状态，且入口没有过期。'
+      : '浏览器无法解码此本地文件，请替换为支持的音频格式或编码。'
 }
 
 watch(() => props.track, (track) => {
