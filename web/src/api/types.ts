@@ -70,3 +70,8 @@ export interface NotImplementedDetails {
   domain: string
   planned_from: string
 }
+
+export interface CatalogWorkSummary { id: string; slug: string; title: string; aliases: string[]; category: string; summary: string | null }
+export interface CatalogSource { title: string | null; publisher: string | null; url: string | null; verification_status: string }
+export interface CatalogRecording { id: string; performer: string | null; ensemble: string | null; recording_year: number | null; release_year: number | null; album: string | null; label: string | null; version_label: string | null; version_kind: string; source: CatalogSource | null; rights: { status: string; holder?: string | null; license?: string | null; evidence_url?: string | null }; publication_status: string; playback_url: string | null }
+export interface CatalogWork extends CatalogWorkSummary { pillar: string; language: string | null; region: string | null; historical_context: string | null; publication_status: string; research_status: string; rights_status: string; quality_status: string; access_method: string; versions: CatalogRecording[] }

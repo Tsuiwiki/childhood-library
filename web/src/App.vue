@@ -18,6 +18,7 @@ const isResearchHall = computed(() => ['story', 'poetry'].includes(String(route.
 const navItems = [
   { label: '资料总览', to: '/library', external: false },
   { label: '百年儿歌目录', to: '/music/catalog', external: false },
+  { label: '已发布作品', to: '/catalog', external: false },
   { label: '音乐馆', to: '/music', external: false },
   { label: '已有录音', to: '/works', external: false },
   { label: '故事馆', to: '/story', external: false },

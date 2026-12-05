@@ -43,7 +43,8 @@ def test_access_log_has_request_id_and_status(client, caplog):
 
 def test_error_log_carries_error_code(client, caplog):
     with caplog.at_level(logging.INFO, logger="app.access"):
-        client.get("/api/v1/catalog")
+        response = client.get("/api/v1/catalog")
     records = [record for record in caplog.records if record.name == "app.access"]
-    assert records[-1].error_code == "NOT_IMPLEMENTED"
-    assert records[-1].status_code == 501
+    assert response.status_code == 503
+    assert records[-1].error_code == "NOT_READY"
+    assert records[-1].status_code == 503

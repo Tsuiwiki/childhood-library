@@ -16,8 +16,9 @@ import ResearchHallView from '@/views/ResearchHallView.vue'
 import SpecialtyView from '@/views/SpecialtyView.vue'
 import DomainPlaceholderView from '@/views/DomainPlaceholderView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
+import ApiCatalogView from '@/views/ApiCatalogView.vue'
 
-const domainRoutes: RouteRecordRaw[] = DOMAIN_NAMES.map((domain) => ({
+const domainRoutes: RouteRecordRaw[] = DOMAIN_NAMES.filter((domain) => domain !== 'catalog').map((domain) => ({
   path: `/${domain}`,
   name: `domain-${domain}`,
   component: DomainPlaceholderView,
@@ -27,6 +28,8 @@ const domainRoutes: RouteRecordRaw[] = DOMAIN_NAMES.map((domain) => ({
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: HomeView },
   { path: '/works', name: 'works', component: WorksView },
+  { path: '/catalog', name: 'api-catalog', component: ApiCatalogView },
+  { path: '/catalog/:id', name: 'api-catalog-detail', component: ApiCatalogView },
   { path: '/library', name: 'library', component: LibraryIndexView },
   { path: '/music', name: 'music', component: MusicView },
   { path: '/music/sources', name: 'music-sources', component: AudioSourcesView },
