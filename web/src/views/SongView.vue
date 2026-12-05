@@ -281,7 +281,7 @@ watchEffect(() => {
 .song-version__note { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: var(--ink-soft); }
 .song-version__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 10px; }
 .play-button { min-height: 42px; padding: 7px 14px; border: 2px solid var(--ink); border-radius: 0; background: var(--yellow); font-size: 13px; font-weight: 900; }
-.play-button[aria-pressed="true"] { background: var(--green); color: var(--paper-light); }
+.play-button[aria-pressed="true"] { background: var(--accent-green-fill); color: var(--paper-light); }
 .song-lyrics { padding: 20px 22px; border: var(--line); background: var(--paper-light); box-shadow: 5px 5px 0 var(--blue); /* taste-skill-ignore: 沿用原型歌词卡硬阴影。 */ }
 .song-lyrics h3 { margin: 0 0 14px; font-family: var(--serif); font-size: 20px; font-weight: 900; }
 .song-lyrics__lines { display: grid; gap: 6px; }

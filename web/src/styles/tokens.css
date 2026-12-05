@@ -57,11 +57,6 @@
   --spec-forgotten-night: #b096dd;
   --spec-original-night: #f2899f;
 
-  /* 8 专题色相补齐（06/07/08），与上面的纸面档同值 */
-  --teal: #1f6b66;
-  --purple: #5b4183;
-  --pink: #a32c4c;
-
   /* 播放按钮按下态：原绿底白字对比度仅 3.37:1，低于 WCAG AA 4.5:1 */
   --accent-green-fill: #46612b;   /* 对白字 5.99:1，同视觉规范 v1.1 */
 }

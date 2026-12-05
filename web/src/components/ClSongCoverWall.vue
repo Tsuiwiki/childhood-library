@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<{
   songs: CoverWallSong[]
   columns?: number
 }>(), {
-  columns: 5,
+  columns: 4,
 })
 
 const statusLabels: Record<CoverWallStatus, string> = {
@@ -51,8 +51,14 @@ const summary = computed(() => {
   return { total: props.songs.length, counts, missingCover }
 })
 
+/**
+ * 桌面固定 4 列（视觉规范 v1.1 §05 规则 1）。
+ * 5–8 列被明令禁止：卡宽会掉到 236px / 142px，封面墨框随之从 3.0px 细到
+ * 1.42px —— 低于全站 1.6px 描边下限，整卡读作「图被贴进框」而不是一张纸。
+ * 响应式沿用规范给的 ≤1000px 3 列 / ≤640px 2 列。
+ */
 const gridStyle = computed(() => ({
-  '--cl-cover-wall-columns': String(Math.min(8, Math.max(2, Math.round(props.columns)))),
+  '--cl-cover-wall-columns': String(Math.min(4, Math.max(2, Math.round(props.columns)))),
 }))
 
 function hint(song: CoverWallSong): string | undefined {
@@ -66,7 +72,7 @@ function hint(song: CoverWallSong): string | undefined {
     <header class="cl-cover-wall__head">
       <h2 class="cl-cover-wall__title">儿歌封面墙</h2>
       <p class="cl-cover-wall__lead">
-        按登记顺序排开的封面。点标区分素材状态：实心点＝可听，空心圈＝有词谱，无点＝仅目录。
+        按登记顺序排开的封面。点标与星图用同一套形状区分素材状态：实心＝可听，半实＝有词谱，空心＝仅目录。
       </p>
       <p class="cl-cover-wall__summary" role="status" aria-live="polite">
         <span class="cl-cover-wall__count">共 {{ summary.total }} 首</span>
@@ -109,7 +115,7 @@ function hint(song: CoverWallSong): string | undefined {
             </h3>
             <p class="cl-cover-wall__meta">
               <span class="cl-cover-wall__status" :class="`is-${song.status}`">
-                <span v-if="song.status !== 'catalog'" class="cl-cover-wall__dot" aria-hidden="true"></span>
+                <span class="cl-cover-wall__dot" aria-hidden="true"></span>
                 <span class="cl-cover-wall__badge">{{ statusLabels[song.status] }}</span>
               </span>
               <span v-if="song.era" class="cl-cover-wall__era">{{ song.era }}</span>
@@ -212,7 +218,8 @@ function hint(song: CoverWallSong): string | undefined {
   margin: 0;
   font-size: 12px;
 }
-/* 三种采集状态靠点标与徽标双重区分：实心点=可听、空心圈=有词谱、无点=仅目录。
+/* 三种采集状态靠点标与徽标双重区分，点标形状与星图完全一致：
+ * 实心＝可听、半实 45%＝有词谱、空心＝仅目录。
  * 徽标样式对齐视觉规范 v1.1：墨底实心 / 描边 / 虚线，圆角 0。 */
 .cl-cover-wall__status { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; }
 .cl-cover-wall__badge {
@@ -226,16 +233,23 @@ function hint(song: CoverWallSong): string | undefined {
 .cl-cover-wall__status.is-audible .cl-cover-wall__badge { background: var(--ink); color: var(--paper-light); }
 .cl-cover-wall__status.is-scored .cl-cover-wall__badge { background: transparent; }
 .cl-cover-wall__status.is-catalog .cl-cover-wall__badge { border-style: dashed; background: transparent; }
+/* 点标：与 .dot--solid / .dot--half / .dot--open 同义（视觉规范 v1.1 §02）。
+ * 直径 10px，比星图节点的 12px 小一号 —— 封面墙卡片密，点标只作扫读辅助。 */
 .cl-cover-wall__dot {
   display: inline-block;
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: var(--ink);
+  color: var(--ink);
+  background: currentColor;
 }
 .cl-cover-wall__status.is-scored .cl-cover-wall__dot {
-  border: 2px solid var(--ink);
-  background: transparent;
+  background: color-mix(in srgb, currentColor 45%, transparent);
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.cl-cover-wall__status.is-catalog .cl-cover-wall__dot {
+  background: none;
+  box-shadow: inset 0 0 0 2px currentColor;
 }
 .cl-cover-wall__era { color: var(--ink-soft); font-weight: 700; }
 .cl-cover-wall__empty {

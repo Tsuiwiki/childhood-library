@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Childhood Library Vue 3 + TypeScript + Vite skeleton (T-08)",
   "scripts": {
+    "predev": "node scripts/sync-song-assets.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/sync-song-assets.mjs",
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
     "preview": "vite preview",
