@@ -18,26 +18,30 @@ describe('header navigation plan', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
 
-  it('groups the desktop destinations instead of listing every page flat', async () => {
+  it('groups the header by what a visitor can do, not by page role', async () => {
     const { wrapper } = await mountApp()
     const groups = wrapper.findAll('.desktop-nav .nav-group')
 
-    expect(groups).toHaveLength(3)
+    // Three groups plus the archive link that leaves the Vue app.
+    expect(groups).toHaveLength(4)
+    expect(groups[0].find('.nav-group__title').text()).toBe('歌')
+    expect(groups[1].find('.nav-group__title').text()).toBe('读')
+    expect(groups[2].find('.nav-group__title').text()).toBe('逛')
+    expect(groups[3].find('a').attributes('href')).toBe('/research.html')
+    wrapper.unmount()
+  })
+
+  it('names every destination as a kind of content', async () => {
+    const { wrapper } = await mountApp()
+    const groups = wrapper.findAll('.desktop-nav .nav-group')
+
     expect(groups[0].findAll('a').map((link) => link.text())).toEqual([
-      '儿童音乐馆',
-      '儿童故事馆',
-      '古诗词馆',
+      '童谣目录',
+      '听歌',
+      '音源线索',
     ])
-    expect(groups[1].findAll('a').map((link) => link.text())).toEqual([
-      '资料总览',
-      '百年儿歌目录',
-      '已发布作品',
-      '已有录音',
-      '儿歌音源链接',
-    ])
-    expect(groups[2].find('a').attributes('href')).toBe('/research.html')
-    // 书房首页 is the brand mark; repeating it in the nav only adds noise.
-    expect(wrapper.find('.desktop-nav a[href="/"]').exists()).toBe(false)
+    expect(groups[1].findAll('a').map((link) => link.text())).toEqual(['故事', '诗词'])
+    expect(groups[2].findAll('a').map((link) => link.text())).toEqual(['主题', '资料'])
     wrapper.unmount()
   })
 
@@ -45,17 +49,28 @@ describe('header navigation plan', () => {
     const { wrapper } = await mountApp()
     const hrefs = wrapper.findAll('.desktop-nav a').map((link) => link.attributes('href'))
     for (const href of [
-      '/music',
-      '/story',
-      '/poetry',
-      '/library',
       '/music/catalog',
-      '/catalog',
       '/works',
       '/music/sources',
+      '/story',
+      '/poetry',
+      '/music',
+      '/library',
     ]) {
       expect(hrefs).toContain(href)
     }
+    wrapper.unmount()
+  })
+
+  it('does not advertise the empty published-works page or repeat the home entry', async () => {
+    const { wrapper } = await mountApp()
+    const hrefs = wrapper.findAll('.desktop-nav a').map((link) => link.attributes('href'))
+
+    // The published-works page has no works behind the gate yet; it stays a
+    // route for the internal checks but must not occupy a navigation slot.
+    expect(hrefs).not.toContain('/catalog')
+    // 书房首页 is the brand mark; repeating it in the nav only adds noise.
+    expect(wrapper.find('.desktop-nav a[href="/"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -69,20 +84,16 @@ describe('header navigation plan', () => {
     expect(menu.find('.mobile-nav__home').attributes('href')).toBe('/')
 
     expect(menu.findAll('.nav-group__title').map((title) => title.text())).toEqual([
-      '三座馆',
-      '查资料',
+      '歌',
+      '读',
+      '逛',
     ])
     const grids = menu.findAll('.nav-group__items')
-    expect(grids).toHaveLength(2)
+    expect(grids).toHaveLength(3)
     expect(grids[0].findAll('a')).toHaveLength(3)
-    expect(grids[1].findAll('a')).toHaveLength(5)
+    expect(grids[1].findAll('a')).toHaveLength(2)
+    expect(grids[2].findAll('a')).toHaveLength(2)
     expect(menu.find('.nav-group--archive a').attributes('href')).toBe('/research.html')
-    wrapper.unmount()
-  })
-
-  it('exposes the audio source page that used to be unreachable from the header', async () => {
-    const { wrapper } = await mountApp()
-    expect(wrapper.find('.desktop-nav a[href="/music/sources"]').text()).toBe('儿歌音源链接')
     wrapper.unmount()
   })
 })

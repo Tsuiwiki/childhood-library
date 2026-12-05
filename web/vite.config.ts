@@ -16,6 +16,10 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 55173,
     strictPort: true,
+    // The knowledge layer reads docs/CHINESE_CHILDRENS_SONGS_500_CATALOG.md
+    // directly, so the catalogue document stays the single source of truth
+    // instead of being copied into a second list that could drift.
+    fs: { allow: ['..'] },
     proxy: proxyTarget || mediaProxyTarget
       ? {
           ...(proxyTarget
@@ -33,5 +37,6 @@ export default defineConfig({
     include: ['tests/**/*.spec.ts'],
     globals: false,
     restoreMocks: true,
+    server: { deps: { inline: [/\/docs\//] } },
   },
 })

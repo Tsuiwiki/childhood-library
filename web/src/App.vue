@@ -19,29 +19,34 @@ const isResearchHall = computed(() => ['story', 'poetry'].includes(String(route.
 interface NavItem { label: string; to: string }
 interface NavGroup { id: string; title: string; items: NavItem[] }
 
-// The header lists destinations, not pages: three halls to walk into, then the
-// lookups that answer questions, then the one archive page that still lives
-// outside the Vue app. "书房首页" is not repeated here — the brand mark is the
-// home link, and the mobile menu keeps a dedicated entry for it.
+// The header names what you can do here, not what pages exist. Three groups by
+// action - sing, read, wander - so every entry is a kind of content instead of
+// a role word like "总览" or "已发布". The empty published-works page is left
+// out of the nav on purpose; it stays as a route for the internal gate checks.
 const navGroups: NavGroup[] = [
   {
-    id: 'venues',
-    title: '三座馆',
+    id: 'sing',
+    title: '歌',
     items: [
-      { label: '儿童音乐馆', to: '/music' },
-      { label: '儿童故事馆', to: '/story' },
-      { label: '古诗词馆', to: '/poetry' },
+      { label: '童谣目录', to: '/music/catalog' },
+      { label: '听歌', to: '/works' },
+      { label: '音源线索', to: '/music/sources' },
     ],
   },
   {
-    id: 'lookup',
-    title: '查资料',
+    id: 'read',
+    title: '读',
     items: [
-      { label: '资料总览', to: '/library' },
-      { label: '百年儿歌目录', to: '/music/catalog' },
-      { label: '已发布作品', to: '/catalog' },
-      { label: '已有录音', to: '/works' },
-      { label: '儿歌音源链接', to: '/music/sources' },
+      { label: '故事', to: '/story' },
+      { label: '诗词', to: '/poetry' },
+    ],
+  },
+  {
+    id: 'wander',
+    title: '逛',
+    items: [
+      { label: '主题', to: '/music' },
+      { label: '资料', to: '/library' },
     ],
   },
 ]
@@ -57,6 +62,7 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
         <RouterLink class="brand" to="/" aria-label="返回童年书房首页">童年书房 <small>CHILDHOOD<br>LIBRARY</small></RouterLink>
         <nav class="desktop-nav" aria-label="主导航">
           <span v-for="group in navGroups" :key="group.id" class="nav-group">
+            <span class="nav-group__title">{{ group.title }}</span>
             <RouterLink v-for="item in group.items" :key="item.to" :to="item.to">{{ item.label }}</RouterLink>
           </span>
           <span class="nav-group nav-group--archive">
@@ -114,9 +120,10 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
 .brand small { margin-left: 11px; padding-left: 11px; border-left: 2px solid var(--ink); font-family: var(--sans); font-size: 11px; font-weight: 700; line-height: 1.25; letter-spacing: 0.08em; }
 .desktop-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 /* Desktop: the groups read as three blocks separated by a rule, so a visitor
-   sees "three halls, then the lookups" instead of one flat list. */
-.desktop-nav .nav-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.desktop-nav .nav-group + .nav-group { margin-left: 10px; padding-left: 10px; border-left: 2px solid var(--ink); }
+   sees "sing, read, wander" instead of one flat list. */
+.desktop-nav .nav-group { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px; }
+.desktop-nav .nav-group + .nav-group { margin-left: 12px; padding-left: 12px; border-left: 2px solid var(--ink); }
+.desktop-nav .nav-group__title { margin-right: 4px; font-family: var(--serif); font-size: 13px; font-weight: 900; letter-spacing: .08em; color: var(--ink-soft); }
 .desktop-nav a, .mobile-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 11px; text-decoration: none; font-size: 15px; font-weight: 800; }
 .desktop-nav a:hover, .desktop-nav a.router-link-active, .mobile-nav a.router-link-active { text-decoration: underline 3px var(--red); text-underline-offset: 6px; }
 .menu-toggle { display: none; width: 48px; height: 48px; padding: 11px; border: var(--line); background: var(--yellow); box-shadow: 3px 3px 0 var(--ink); /* taste-skill-ignore: 保留原型移动菜单按钮硬阴影。 */ }

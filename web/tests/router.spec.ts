@@ -13,6 +13,7 @@ import SpecialtyView from '../src/views/SpecialtyView.vue'
 import DomainPlaceholderView from '../src/views/DomainPlaceholderView.vue'
 import NotFoundView from '../src/views/NotFoundView.vue'
 import ApiCatalogView from '../src/views/ApiCatalogView.vue'
+import SongView from '../src/views/SongView.vue'
 
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -52,6 +53,11 @@ describe('router', () => {
     await router.push('/catalog/work-1')
     expect(router.currentRoute.value.name).toBe('api-catalog-detail')
 
+    await router.push('/songs/CN-C01')
+    expect(router.currentRoute.value.name).toBe('song')
+    expect(router.currentRoute.value.params.slug).toBe('CN-C01')
+    expect(router.currentRoute.value.matched[0]?.components?.default).toBe(SongView)
+
     await router.push('/music/specialties/childhood')
     expect(router.currentRoute.value.name).toBe('specialty')
     expect(router.currentRoute.value.params.id).toBe('childhood')
@@ -80,8 +86,8 @@ describe('router', () => {
   it('declares the frontend pages plus placeholder routes for unimplemented backend domains', () => {
     const router = createAppRouter(createMemoryHistory())
     const named = router.getRoutes().map((route) => route.name).filter(String)
-    expect(named).toHaveLength(11 + DOMAIN_NAMES.length)
-    for (const name of ['works', 'library', 'music', 'music-sources', 'music-catalog', 'specialty', 'story', 'poetry']) {
+    expect(named).toHaveLength(12 + DOMAIN_NAMES.length)
+    for (const name of ['works', 'library', 'music', 'music-sources', 'music-catalog', 'specialty', 'story', 'poetry', 'song']) {
       expect(named).toContain(name)
     }
     for (const domain of DOMAIN_NAMES) {
