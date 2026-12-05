@@ -47,6 +47,48 @@ export interface ResearchVersion {
   versionNote?: string
 }
 
+export type ResearchStatuses = {
+  research_status: 'reviewed' | 'researching'
+  rights_status: 'pending' | 'verified'
+  quality_status: 'unreviewed' | 'suitable'
+  access_method: 'source_link' | 'licensed_media' | 'own_original'
+  publication_status: 'draft' | 'published'
+}
+
+/** Derive conservative, per-recording states from the curated evidence fields. */
+export function statusesForVersion(version: ResearchVersion): ResearchStatuses {
+  const original = version.sampleType === 'generated' || version.sampleType === 'open'
+  const licensed = version.sampleType === 'open' && Boolean(version.licenseUrl)
+  return {
+    research_status: version.sourcePage ? 'reviewed' : 'researching',
+    rights_status: original ? 'verified' : 'pending',
+    quality_status: version.sampleType === 'generated' ? 'unreviewed' : 'suitable',
+    access_method: original ? (licensed ? 'licensed_media' : 'own_original') : 'source_link',
+    // This repository is a research prototype; no item is asserted as published.
+    publication_status: 'draft',
+  }
+}
+
+/** Reject dangling imported assets and malformed evidence links before rendering. */
+export function validateResearchSamples(
+  samples: ResearchSample[],
+  exists: (path: string) => boolean,
+): string[] {
+  const errors: string[] = []
+  for (const sample of samples) {
+    const assets = [sample.file, sample.materials.cover, sample.materials.score, sample.materials.scoreSource]
+      .filter((path): path is string => Boolean(path))
+    for (const path of assets) if (!exists(path)) errors.push(`${sample.id}: missing asset ${path}`)
+    for (const version of [sample, ...(sample.variants ?? [])]) {
+      if (version.sourcePage && !/^https?:\/\//i.test(version.sourcePage)) errors.push(`${sample.id}: invalid source URL`)
+    }
+    for (const reference of sample.materials.scoreReferences ?? []) {
+      if (!/^https?:\/\//i.test(reference.url)) errors.push(`${sample.id}: invalid score source URL`)
+    }
+  }
+  return errors
+}
+
 export interface ResearchSample extends ResearchVersion {
   id: string
   materials: ResearchMaterials

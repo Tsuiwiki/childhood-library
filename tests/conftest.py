@@ -18,8 +18,13 @@ def settings() -> Settings:
     )
 
 
-@pytest.fixture(scope="session")
-def client(settings):
+@pytest.fixture
+def client(settings, monkeypatch):
+    # Route handlers use the settings accessor directly; pin it to this test
+    # fixture so a developer's repo-root .env cannot change API expectations.
+    from app.api.v1 import catalog
+
+    monkeypatch.setattr(catalog, "get_settings", lambda: settings)
     app = create_app(settings)
     with TestClient(app) as test_client:
         yield test_client

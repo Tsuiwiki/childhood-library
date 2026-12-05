@@ -12,6 +12,7 @@ import ResearchHallView from '../src/views/ResearchHallView.vue'
 import SpecialtyView from '../src/views/SpecialtyView.vue'
 import DomainPlaceholderView from '../src/views/DomainPlaceholderView.vue'
 import NotFoundView from '../src/views/NotFoundView.vue'
+import ApiCatalogView from '../src/views/ApiCatalogView.vue'
 
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -45,6 +46,12 @@ describe('router', () => {
     expect(router.currentRoute.value.name).toBe('music-catalog')
     expect(router.currentRoute.value.matched[0]?.components?.default).toBe(CatalogView)
 
+    await router.push('/catalog')
+    expect(router.currentRoute.value.name).toBe('api-catalog')
+    expect(router.currentRoute.value.matched[0]?.components?.default).toBe(ApiCatalogView)
+    await router.push('/catalog/work-1')
+    expect(router.currentRoute.value.name).toBe('api-catalog-detail')
+
     await router.push('/music/specialties/childhood')
     expect(router.currentRoute.value.name).toBe('specialty')
     expect(router.currentRoute.value.params.id).toBe('childhood')
@@ -58,6 +65,7 @@ describe('router', () => {
     }
 
     for (const domain of DOMAIN_NAMES) {
+      if (domain === 'catalog') continue
       await router.push(`/${domain}`)
       expect(router.currentRoute.value.name).toBe(`domain-${domain}`)
       expect(router.currentRoute.value.matched[0]?.components?.default).toBe(DomainPlaceholderView)
@@ -69,15 +77,15 @@ describe('router', () => {
     expect(router.currentRoute.value.matched[0]?.components?.default).toBe(NotFoundView)
   })
 
-  it('declares the frontend pages plus exactly one placeholder route per backend domain', () => {
+  it('declares the frontend pages plus placeholder routes for unimplemented backend domains', () => {
     const router = createAppRouter(createMemoryHistory())
     const named = router.getRoutes().map((route) => route.name).filter(String)
-    expect(named).toHaveLength(9 + DOMAIN_NAMES.length + 1)
+    expect(named).toHaveLength(11 + DOMAIN_NAMES.length)
     for (const name of ['works', 'library', 'music', 'music-sources', 'music-catalog', 'specialty', 'story', 'poetry']) {
       expect(named).toContain(name)
     }
     for (const domain of DOMAIN_NAMES) {
-      expect(named).toContain(`domain-${domain}`)
+      if (domain !== 'catalog') expect(named).toContain(`domain-${domain}`)
     }
   })
 
