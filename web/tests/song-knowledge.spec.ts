@@ -14,6 +14,46 @@ import {
   songsWithLyrics,
   songsWithScore,
 } from '../src/research/songKnowledge'
+import {
+  hasExternalSource,
+  isGeneratedClip,
+  isListeningVersion,
+  researchSamples,
+} from '../src/research/samples'
+
+describe('the generated-clip judgement', () => {
+  const everyVersion = researchSamples.flatMap((sample) => [sample, ...(sample.variants ?? [])])
+
+  it('agrees with the provenance evidence on every record', () => {
+    // Two independent tests: the generator's own wording, and whether the
+    // record points at audio fetched from outside. They must never
+    // contradict, so a record mislabelled one way is still caught the other.
+    for (const version of everyVersion) {
+      expect(isGeneratedClip(version)).toBe(!hasExternalSource(version))
+    }
+  })
+
+  it('agrees with the sample type on every record except the mislabelled ones', () => {
+    const mislabelled = everyVersion.filter((version) =>
+      version.sampleType === 'open' && isGeneratedClip(version))
+    // These eight were filed as "open" because their licence text was CC0,
+    // even though no external audio was ever fetched for them.
+    expect(mislabelled.map((version) => version.file).sort()).toEqual([
+      'CN-C25.wav', 'CN-C26.wav', 'CN-C27.wav', 'CN-C28.wav', 'CN-C29.wav',
+      'CN-T01.wav', 'CN-T02.wav', 'CN-T05.wav',
+    ])
+    expect(everyVersion.filter((version) => version.sampleType === 'generated').every((version) => isGeneratedClip(version))).toBe(true)
+  })
+
+  it('keeps every real recording with a melody', () => {
+    const listening = everyVersion.filter((version) => isListeningVersion(version))
+    expect(listening.length).toBeGreaterThan(0)
+    for (const version of listening) {
+      expect(isGeneratedClip(version)).toBe(false)
+      expect(hasExternalSource(version)).toBe(true)
+    }
+  })
+})
 
 async function mountSong(slug: string) {
   const router = createAppRouter(createMemoryHistory())
@@ -51,11 +91,40 @@ describe('song knowledge layer', () => {
   })
 
   it('counts the knowledge we actually hold', () => {
-    // 58 recordings collapse into 57 songs because two recordings share a
-    // title; the knowledge layer groups by song, not by file.
-    expect(playableSongs.length).toBe(57)
+    // 26 listening recordings collapse into 25 songs, because two recordings
+    // share the title 嘀哩，嘀哩. The knowledge layer groups by song, not by
+    // file, and it counts only real recordings with a melody: the
+    // prototype's own synthesised clips and the melody-less recitations are
+    // not listening versions.
+    expect(playableSongs.length).toBe(25)
     expect(songsWithLyrics.length).toBe(14)
     expect(songsWithScore.length).toBe(14)
+  })
+
+  it('never offers a synthesised clip as a listening version', () => {
+    // CN-C25 is filed as "open" yet its audio came from the local
+    // synthesiser, so the sample type alone cannot be the filter.
+    const song = songBySlug('CN-C25')!
+    expect(song).toBeDefined()
+    expect(song.versions).toHaveLength(0)
+    expect(song.listening).toBeUndefined()
+    expect(playableSongs.some((item) => item.slug === 'CN-C25')).toBe(false)
+
+    // A real recording keeps both its versions and its credit.
+    const real = songBySlug('CN-C03')!
+    expect(real.versions.length).toBeGreaterThan(0)
+    expect(real.listening?.file).toBe('CN-C03-original.mp4')
+    expect(real.attribution).toContain('王丹凤')
+  })
+
+  it('keeps a melody-less recitation out of the listening list', () => {
+    // 数鸭子 is a genuine recording, but it is a recitation rather than a
+    // sung version, so it is described honestly instead of being offered as
+    // the song to listen to.
+    const song = songByTitle('数鸭子')
+    expect(song).toBeDefined()
+    expect(song!.versions).toHaveLength(0)
+    expect(song!.recording).toBeDefined()
   })
 
   it('reads the published origin of a song out of the 500-song catalogue', () => {
@@ -133,9 +202,22 @@ describe('song detail page', () => {
 
     expect(wrapper.find('h1').text()).toBe('小老鼠上灯台')
     expect(wrapper.find('.song-actions__pending').text()).toBe('录音待补')
-    expect(wrapper.find('.song-section').text()).toContain('还没有收录录音')
+    expect(wrapper.find('.song-section').text()).toContain('还没有收录可以听的录音版本')
+    expect(wrapper.findAll('.song-version')).toHaveLength(0)
     expect(wrapper.findAll('.song-section')[1].text()).toContain('歌词还没有逐字录进来')
     expect(wrapper.find('.song-origin').text()).toContain('原文出处')
+    wrapper.unmount()
+  })
+
+  it('says plainly that a synthesised clip is not offered as the song', async () => {
+    // CN-C26 carries a synthesised clip under the title 小老鼠上灯台（河南旧童谣版本）.
+    const wrapper = await mountSong('CN-C26')
+
+    expect(wrapper.find('h1').text()).toBe('小老鼠上灯台（河南旧童谣版本）')
+    expect(wrapper.find('.song-actions__pending').text()).toBe('录音待补')
+    expect(wrapper.find('.song-section').text()).toContain('只有程序合成的示范音')
+    expect(wrapper.find('.song-section').text()).toContain('不是原曲唱例')
+    expect(wrapper.findAll('.song-version')).toHaveLength(0)
     wrapper.unmount()
   })
 

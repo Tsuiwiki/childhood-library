@@ -91,7 +91,7 @@ const pillars = [
         <div class="research-document-list">
           <a v-for="document in latestDocuments" :key="document.id" :href="documentUrl(document.path)" target="_blank" rel="noopener noreferrer"><span>{{ document.updated }}</span><h3>{{ document.title }}</h3><p>{{ document.description }}</p><b>关联：{{ document.workTitles.join(' · ') }}</b></a>
         </div>
-        <p class="footnote">音乐馆导览依据《儿童经典音乐图书馆建设方案》§2.1 八个专题与 §11 信息架构整理；内部曲目页展示 58 条有录音的研究记录，完整 105 条正式业务目录尚未导入数据库。候选目录不构成法律意见，也不授予第三方内容使用权。</p>
+        <p class="footnote">音乐馆导览依据《儿童经典音乐图书馆建设方案》§2.1 八个专题与 §11 信息架构整理；内部曲目页共登记 58 条研究记录，其中 25 首收录了可以听的真实录音，其余只有题名与资料线索。完整 105 条正式业务目录尚未导入数据库。候选目录不构成法律意见，也不授予第三方内容使用权。</p>
       </details>
     </section>
 

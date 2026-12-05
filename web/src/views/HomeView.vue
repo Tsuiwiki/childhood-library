@@ -4,7 +4,7 @@ import ClLibraryMap from '@/components/ClLibraryMap.vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
 import { audioSourceLinks } from '@/research/audioLinks'
 import { catalogStats } from '@/research/catalog'
-import { assetUrl, toPlayerTrack, type ResearchSample } from '@/research/samples'
+import { assetUrl, type ResearchVersion } from '@/research/samples'
 import { hallRecords } from '@/research/library'
 import {
   firstLyricLine,
@@ -27,7 +27,7 @@ const WELL_KNOWN = [
 ]
 
 const featured = computed<SongKnowledge[]>(() => {
-  const real = playableSongs.filter((song) => song.recording?.sampleType === 'internal')
+  const real = playableSongs.filter((song) => Boolean(song.listening))
   const rank = (song: SongKnowledge): number => {
     const wellKnown = WELL_KNOWN.indexOf(song.title)
     if (song.lyrics?.length && wellKnown >= 0) return 0
@@ -51,16 +51,22 @@ const readingHalls = [
   { key: 'poetry', name: '古诗词馆', to: '/poetry', count: `${hallRecords('poetry').length} 条`, note: '唐诗、宋词与儿童诗词启蒙，按主题分组。' },
 ] as const
 
-function listen(sample: ResearchSample): void {
-  playTrack(toPlayerTrack(sample, sample))
+function listen(version: ResearchVersion, song: SongKnowledge): void {
+  const sample = song.recording
+  if (!sample) return
+  playTrack({
+    id: sample.id,
+    title: song.title,
+    source: `/audio/${version.file}`,
+    kicker: `${version.kind} · ${version.attribution}`,
+    fileLabel: version.durationLabel || version.kind,
+    kind: 'sample',
+  })
 }
 
-function isPlaying(sample: ResearchSample): boolean {
-  return selectedTrack.value?.id === sample.id && selectedTrack.value?.source === `/audio/${sample.file}`
-}
-
-function sampleOf(song: SongKnowledge): ResearchSample | undefined {
-  return song.recording
+function isPlaying(version: ResearchVersion, song: SongKnowledge): boolean {
+  return selectedTrack.value?.id === song.recording?.id
+    && selectedTrack.value?.source === `/audio/${version.file}`
 }
 </script>
 
@@ -99,14 +105,14 @@ function sampleOf(song: SongKnowledge): ResearchSample | undefined {
             <p class="work-meta">{{ songEra(song) }} · {{ song.durationLabel ?? '时长待核' }}</p>
             <div class="work-actions">
               <button
-                v-if="sampleOf(song)"
+                v-if="song.listening"
                 type="button"
                 class="play-button"
                 :data-play="song.slug"
                 :aria-label="`试听《${song.title}》`"
-                :aria-pressed="isPlaying(sampleOf(song)!)"
-                @click="listen(sampleOf(song)!)"
-              >{{ isPlaying(sampleOf(song)!) ? '正在播放' : '试听' }} <span aria-hidden="true">▶</span></button>
+                :aria-pressed="isPlaying(song.listening, song)"
+                @click="listen(song.listening, song)"
+              >{{ isPlaying(song.listening, song) ? '正在播放' : '试听' }} <span aria-hidden="true">▶</span></button>
               <RouterLink :to="`/songs/${song.slug}`">看详情 →</RouterLink>
             </div>
           </div>

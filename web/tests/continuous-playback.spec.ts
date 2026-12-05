@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils'
+﻿import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App.vue'
@@ -72,18 +72,18 @@ describe('continuous playback across Vue routes', () => {
     await wrapper.find('[data-playlist-start]').trigger('click')
     await flushPromises()
     const originalAudio = wrapper.find('audio').element
-    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 58')
+    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 26')
 
     await wrapper.find('.desktop-nav a[href="/story"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('story')
     expect(wrapper.find('audio').element).toBe(originalAudio)
-    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 58')
+    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 26')
 
     await wrapper.find('audio').trigger('ended')
     await flushPromises()
     expect(wrapper.find('.player-title').text()).toBe('我们的田野')
-    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 2 / 58')
+    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 2 / 26')
     expect(wrapper.find('audio').element).toBe(originalAudio)
     wrapper.unmount()
   })

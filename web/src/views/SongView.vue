@@ -57,7 +57,7 @@ const hasOriginFacts = computed(() => {
   )
 })
 
-const playable = computed(() => Boolean(song.value?.recording))
+const playable = computed(() => song.value?.versions.length !== 0)
 
 function listen(version: ResearchVersion): void {
   if (!song.value?.recording) return
@@ -154,7 +154,8 @@ watchEffect(() => {
           </article>
         </div>
         <div v-else class="song-blank">
-          <p>这首歌还没有收录录音。{{ song.audioLinks.length ? `已登记 ${song.audioLinks.length} 条外部音源线索，可以先从这些线索听起来。` : '目前只有题名与年代记录。' }}</p>
+          <p v-if="song.recording && !song.listening">这首歌目前只有程序合成的示范音，不是原曲唱例，因此不在这里展示。可以先看下面的歌词与曲谱，或从外部流传版本里找真实录音。</p>
+          <p v-else>这首歌还没有收录可以听的录音版本。{{ song.audioLinks.length ? `已登记 ${song.audioLinks.length} 条外部音源线索，可以先从这些线索听起来。` : '目前只有题名与年代记录。' }}</p>
         </div>
       </section>
 
@@ -235,13 +236,13 @@ watchEffect(() => {
 
       <details class="song-sources">
         <summary>资料来源与权利说明</summary>
-        <dl v-if="playable">
-          <dt>来源名称</dt><dd>{{ song.recording?.sourceTitle || '待补' }}</dd>
-          <dt>许可状态</dt><dd>{{ song.recording?.license || '待补' }}</dd>
-          <dt>采集日期</dt><dd>{{ song.recording?.retrievedOn || '待补' }}</dd>
-          <dt>原始格式</dt><dd>{{ song.recording?.downloadedFormat || '按现有音频文件记录' }}</dd>
-          <dt>音频文件</dt><dd>{{ song.recording?.file }} · {{ formatBytes(song.recording?.bytes) }}</dd>
-          <dt>SHA-256</dt><dd class="song-sources__hash">{{ song.recording?.sha256 || '待补' }}</dd>
+        <dl v-if="song.listening">
+          <dt>来源名称</dt><dd>{{ song.listening.sourceTitle || '待补' }}</dd>
+          <dt>许可状态</dt><dd>{{ song.listening.license || '待补' }}</dd>
+          <dt>采集日期</dt><dd>{{ song.listening.retrievedOn || '待补' }}</dd>
+          <dt>原始格式</dt><dd>{{ song.listening.downloadedFormat || '按现有音频文件记录' }}</dd>
+          <dt>音频文件</dt><dd>{{ song.listening.file }} · {{ formatBytes(song.listening.bytes) }}</dd>
+          <dt>SHA-256</dt><dd class="song-sources__hash">{{ song.listening.sha256 || '待补' }}</dd>
           <dt>研究边界</dt><dd>研究收录不等于公开播放、下载或分发授权；公开发布前仍须逐条复核。</dd>
         </dl>
         <dl v-else>

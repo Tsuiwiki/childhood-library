@@ -24,12 +24,29 @@ describe('WorksView audio integration', () => {
     expect(wrapper.findAll('[data-audio-play]')).toHaveLength(9)
     expect(wrapper.findAll('[data-work-detail]')).toHaveLength(9)
     expect(wrapper.find('h1').text()).toBe('曲目列表')
-    expect(wrapper.text()).toContain('58 条主录音记录')
+    expect(wrapper.text()).toContain('26 条真实录音记录')
     expect(wrapper.text()).toContain('不是已发布曲库')
     expect(wrapper.find('[data-work-id="CN-C01"]').exists()).toBe(true)
     expect(wrapper.find('[data-work-id="CN-C10"]').exists()).toBe(false)
     expect(wrapper.find('.audio-player').attributes('hidden')).not.toBeUndefined()
+    // The research record still holds every entry; the list only shows the
+    // ones a reader can actually hear.
     expect(sampleRecords).toHaveLength(58)
+  })
+
+  it('keeps program synthesised demonstration clips out of the reader facing list', async () => {
+    const wrapper = mountWorks()
+
+    // CN-C25 is filed as "open" but its audio was made by the local
+    // synthesiser, so the label alone cannot be trusted to filter it.
+    for (const id of ['CN-C22', 'CN-C25', 'CN-C29', 'CN-T01', 'CN-T05', 'CN-T20']) {
+      await wrapper.find('input[type="search"]').setValue(id)
+      expect(wrapper.find(`.no-results`).exists()).toBe(true)
+      expect(wrapper.find(`[data-work-id="${id}"]`).exists()).toBe(false)
+    }
+
+    await wrapper.find('input[type="search"]').setValue('')
+    expect(wrapper.find('.results-status').text()).toContain('找到 26 条')
   })
 
   it('uses the same content-card language as the homepage without stamped rights badges', () => {
@@ -80,9 +97,9 @@ describe('WorksView audio integration', () => {
   })
 
   it.each([
-    ['CN-C22', '原创播放示范 · 非原曲', '/audio/CN-C22.wav'],
-    ['CN-C25', '开放许可 / 原创示范', '/audio/CN-C25.wav'],
+    ['CN-C08', '内部经典录音 · 权利待核验', '/audio/CN-C08-cctv-hsl.m4a'],
     ['EN-T01', 'CC BY-SA 3.0', '/audio/EN-T01.mp3'],
+    ['EN-T03', 'CC BY 3.0', '/audio/EN-T03.mp3'],
   ])('plays the right recording and keeps its rights label in the player for %s', async (id, label, source) => {
     const wrapper = mountWorks()
     await wrapper.find('input[type="search"]').setValue(id)
@@ -106,16 +123,16 @@ describe('WorksView audio integration', () => {
     expect(wrapper.find('.work-card').text()).toContain('小燕子')
 
     await search.setValue('')
-    const generated = wrapper.findAll('.category-filters button')
-      .find((button) => button.text() === '原创示范 · 非原曲')
-    await generated?.trigger('click')
-    expect(wrapper.find('.results-status').text()).toContain('找到 21 条')
-    expect(wrapper.findAll('.work-card')).toHaveLength(9)
+    const open = wrapper.findAll('.category-filters button')
+      .find((button) => button.text() === '开放许可录音')
+    await open?.trigger('click')
+    expect(wrapper.find('.results-status').text()).toContain('找到 2 条')
+    expect(wrapper.findAll('.work-card')).toHaveLength(2)
 
     await search.setValue('not-a-recording')
     expect(wrapper.find('.no-results').exists()).toBe(true)
     await wrapper.find('.no-results button').trigger('click')
-    expect(wrapper.find('.results-status').text()).toContain('找到 58 条')
+    expect(wrapper.find('.results-status').text()).toContain('找到 26 条')
     expect(wrapper.findAll('.work-card')).toHaveLength(9)
   })
 
@@ -126,14 +143,14 @@ describe('WorksView audio integration', () => {
 
     expect(wrapper.find('h1').text()).toBe('大自然的歌 · 已有录音')
     expect(wrapper.find('.topic-context').text()).toContain('来自音乐专题')
-    expect(wrapper.find('.results-status').text()).toContain('找到 19 条')
+    expect(wrapper.find('.results-status').text()).toContain('找到 10 条')
     expect(wrapper.findAll('.work-card')).toHaveLength(9)
     expect(wrapper.find('[data-work-id="CN-C03"]').exists()).toBe(true)
 
     await wrapper.find('.topic-context button').trigger('click')
     expect(wrapper.find('h1').text()).toBe('曲目列表')
     expect(wrapper.find('.topic-context').exists()).toBe(false)
-    expect(wrapper.find('.results-status').text()).toContain('找到 58 条')
+    expect(wrapper.find('.results-status').text()).toContain('找到 26 条')
   })
 
   it('paginates without losing the selected audio', async () => {
@@ -144,41 +161,41 @@ describe('WorksView audio integration', () => {
     await wrapper.find('[aria-label="第 2 页"]').trigger('click')
     expect(wrapper.find('[data-work-id="CN-C10"]').exists()).toBe(true)
     expect(wrapper.find('[data-work-id="CN-C01"]').exists()).toBe(false)
-    expect(wrapper.find('.results-status').text()).toContain('第 2 / 7 页')
+    expect(wrapper.find('.results-status').text()).toContain('第 2 / 3 页')
     expect(wrapper.find('.player-title').text()).toBe('让我们荡起双桨')
 
     const next = wrapper.findAll('.pagination button').find((button) => button.text() === '下一页')
     await next?.trigger('click')
-    expect(wrapper.find('.results-status').text()).toContain('第 3 / 7 页')
+    expect(wrapper.find('.results-status').text()).toContain('第 3 / 3 页')
   })
 
   it('loops every filtered result, wraps at both ends and keeps the launch snapshot', async () => {
     const wrapper = mountWorks()
     const start = wrapper.find('[data-playlist-start]')
-    expect(start.text()).toBe('循环播放当前 58 首')
+    expect(start.text()).toBe('循环播放当前 26 首')
 
     await start.trigger('click')
     await flushPromises()
     expect(wrapper.find('.player-title').text()).toBe('让我们荡起双桨')
-    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 58')
+    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 26')
 
     await wrapper.find('[aria-label="播放列表上一首"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 58 / 58')
+    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 26 / 26')
     await wrapper.find('[aria-label="播放列表下一首"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 58')
+    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 26')
 
     await wrapper.find('[aria-label="播放列表下一首"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('.player-title').text()).toBe('我们的田野')
     await wrapper.find('audio').trigger('ended')
     await flushPromises()
-    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 3 / 58')
+    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 3 / 26')
 
     await wrapper.find('input[type="search"]').setValue('小燕子')
     expect(wrapper.find('[data-playlist-start]').text()).toBe('循环播放当前 1 首')
-    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 3 / 58')
+    expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 3 / 26')
     await wrapper.find('[data-playlist-start]').trigger('click')
     await flushPromises()
     expect(wrapper.find('.playlist-status').text()).toBe('循环列表 · 1 / 1')

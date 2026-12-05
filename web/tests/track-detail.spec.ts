@@ -73,15 +73,23 @@ describe('track detail integration', () => {
     wrapper.unmount()
   })
 
-  it('keeps generated-audio disclosure and closes with Escape/cancel', async () => {
+  it('never lets a reader reach a generated clip, and closes with Escape/cancel', async () => {
     const wrapper = mountAudioWorks(true)
     await wrapper.find('input[type="search"]').setValue('CN-C22')
-    await wrapper.find('[data-work-detail="CN-C22"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('#sample-audio-title').text()).toBe('原创播放示范 · 非原曲')
-    expect(wrapper.find('#dialog-rights').text()).toContain('不是本曲旋律或歌曲录音')
-    expect(wrapper.find('#dialog-rights').text()).toContain('CC0 许可仅覆盖该新音频')
+    // The synthesised clip is not a recording of the song, so it is not
+    // offered at all: no card, no detail dialog, nothing to play.
+    expect(wrapper.find('[data-work-detail="CN-C22"]').exists()).toBe(false)
+    expect(wrapper.find('[data-work-id="CN-C22"]').exists()).toBe(false)
+    expect(wrapper.find('.no-results').exists()).toBe(true)
+
+    // A real recording still opens, and the dialog closes on cancel.
+    await wrapper.find('input[type="search"]').setValue('CN-C01')
+    await flushPromises()
+    await wrapper.find('[data-work-detail="CN-C01"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('#sample-audio-title').text()).toBe('内部经典录音 · 权利待核验')
 
     await wrapper.find('dialog.track-dialog').trigger('cancel')
     await flushPromises()

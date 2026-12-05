@@ -3,6 +3,7 @@ import { catalogEntries, type CatalogEntry, type CatalogVolume } from '@/researc
 import { clueForTitle, type CatalogClue } from '@/research/catalogClues'
 import { researchDocuments, type ResearchDocument } from '@/research/documents'
 import {
+  listeningVersions,
   researchSamples,
   type ResearchSample,
   type ResearchVersion,
@@ -43,6 +44,12 @@ export interface SongKnowledge {
   /** How the song is played, e.g. 游戏歌 / 摇篮曲 / 动物童谣. */
   types: string[]
   recording?: ResearchSample
+  /**
+   * The version a reader may actually hear. When the library holds only a
+   * synthesised clip or a melody-less recitation, this stays undefined and
+   * the song is presented as having no listening version yet.
+   */
+  listening?: ResearchVersion
   versions: ResearchVersion[]
   attribution?: string
   author?: string
@@ -102,7 +109,12 @@ function buildSong(title: string): SongKnowledge {
   const links = audioSourceLinks.filter((link) => link.title === title)
   const documents = researchDocuments.filter((document) => document.workTitles.includes(title))
   const clue = clueForTitle(title)
-  const versions: ResearchVersion[] = recording ? [recording, ...(recording.variants ?? [])] : []
+  // Only versions a reader may actually hear are listed. A program
+  // synthesised clip, a recitation with no melody, and a toy box playing
+  // someone else's tune are kept in the record but never offered as this
+  // song's listening version - they are not the song.
+  const versions: ResearchVersion[] = recording ? listeningVersions(recording) : []
+  const listening = versions[0]
   const notes = specialty?.note ? splitSentences(specialty.note) : []
 
   // A creation year comes from the published catalogue entry or from the
@@ -125,12 +137,16 @@ function buildSong(title: string): SongKnowledge {
     regions: specialty?.region ? [specialty.region] : [],
     types: specialty?.type ? [specialty.type] : [],
     recording,
+    listening: versions[0],
     versions,
-    attribution: recording?.attribution,
-    author: recording?.author,
-    kind: recording?.kind,
-    durationLabel: recording?.durationLabel,
-    deliveryNote: recording?.deliveryNote,
+    // The credit, the performer and the running time describe the audio a
+    // reader can hear, so they come from the listening version. When there
+    // is none, they stay empty rather than crediting a synthesised clip.
+    attribution: listening?.attribution,
+    author: listening?.author,
+    kind: listening?.kind,
+    durationLabel: listening?.durationLabel,
+    deliveryNote: listening?.deliveryNote,
     lyrics: recording?.materials.lyrics,
     lyricsTitle: recording?.materials.lyricsTitle,
     lyricsNote: recording?.materials.lyricsNote,
@@ -172,7 +188,7 @@ export function songByTitle(title: string): SongKnowledge | undefined {
 }
 
 /** Songs that actually have audio to play. */
-export const playableSongs: SongKnowledge[] = allSongs.filter((song) => Boolean(song.recording))
+export const playableSongs: SongKnowledge[] = allSongs.filter((song) => song.versions.length > 0)
 
 /** Songs whose words are transcribed line by line. */
 export const songsWithLyrics: SongKnowledge[] = allSongs.filter((song) => Boolean(song.lyrics?.length))

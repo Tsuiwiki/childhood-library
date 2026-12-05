@@ -5,6 +5,7 @@ import { useAudioPlayer } from '@/composables/useAudioPlayer'
 import { getSpecialty, isSpecialtyId, workSpecialties, type SpecialtyId } from '@/research/specialties'
 import {
   assetUrl,
+  listeningVersions,
   researchSamples,
   sampleCategory,
   toPlayerTrack,
@@ -12,7 +13,11 @@ import {
   type ResearchVersion,
 } from '@/research/samples'
 
-const samples = researchSamples
+// Only recordings a reader can actually hear as this song are listed: the
+// prototype's own synthesised clips and melody-less recitations are kept in
+// the research record, but they are not versions of the work and must not
+// stand in for one on a page a reader sees.
+const samples = researchSamples.filter((sample) => listeningVersions(sample).length > 0)
 const { playTrack, playPlaylist, stopVersion } = useAudioPlayer()
 const detailSample = ref<ResearchSample | null>(null)
 const query = ref('')
@@ -22,9 +27,8 @@ const page = ref(1)
 const PAGE_SIZE = 9
 const categoryFilters = [
   { value: 'all', label: '全部录音' },
-  { value: 'internal', label: '经典原声' },
-  { value: 'generated', label: '原创示范 · 非原曲' },
-  { value: 'open', label: '开放许可' },
+  { value: 'internal', label: '经典原声 · 权利待核验' },
+  { value: 'open', label: '开放许可录音' },
 ]
 
 const activeTopic = computed(() => topicId.value ? getSpecialty(topicId.value) : undefined)
@@ -61,7 +65,7 @@ function clearFilters(): void {
 }
 
 function playFilteredSamples(): void {
-  playPlaylist(filteredSamples.value.map((sample) => toPlayerTrack(sample, sample)))
+  playPlaylist(filteredSamples.value.map((sample) => toPlayerTrack(listeningVersions(sample)[0], sample)))
 }
 
 function playSample(version: ResearchVersion, work: ResearchSample): void {
@@ -89,10 +93,10 @@ function onVersionChange(version: ResearchVersion): void {
         <button type="button" @click="topicId = null">查看全部录音</button>
       </div>
       <h1>{{ activeTopic ? `${activeTopic.name} · 已有录音` : '曲目列表' }}</h1>
-      <p>共 {{ samples.length }} 条主录音记录。挑一首直接听，或点开看版本与详情。</p>
+      <p>共 {{ samples.length }} 条真实录音记录。挑一首直接听，或点开看版本与详情。</p>
       <details class="rights-note">
         <summary>内部试听与权利边界</summary>
-        <p>权利待核验的录音仅限内部研究试听；开放许可仅对应各条目注明的具体录音。本页不是已发布曲库，也不代表数据库已经导入。</p>
+        <p>权利待核验的录音仅限内部研究试听；开放许可仅对应各条目注明的具体录音。本页不是已发布曲库，也不代表数据库已经导入。程序合成的示范音不计入本列表。</p>
       </details>
     </header>
 
@@ -148,7 +152,7 @@ function onVersionChange(version: ResearchVersion): void {
               :data-work-id="sample.id"
               :data-play="sample.id"
               :aria-label="`试听《${sample.workTitle}》`"
-              @click="playSample(sample, sample)"
+              @click="playSample(listeningVersions(sample)[0], sample)"
             >试听 <span aria-hidden="true">▶</span></button>
             <button
               class="detail-link"

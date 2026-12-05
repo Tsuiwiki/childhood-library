@@ -1,5 +1,5 @@
 import payload from '../../../design-demos/specialties.json'
-import { researchSamples } from '@/research/samples'
+import { isListeningVersion, researchSamples } from '@/research/samples'
 
 export type SpecialtyId =
   | 'childhood'
@@ -43,7 +43,12 @@ export const specialtyDefinitions: SpecialtyDefinition[] = [
 ]
 
 export const specialtyCatalog = payload.works as SpecialtyWork[]
-const audioWorkIds = new Set(researchSamples.map((sample) => sample.id))
+// A work counts as having audio only when a reader can actually hear a
+// version of it. The prototype's own synthesised clips are study aids, not
+// recordings, so they never inflate a topic's count.
+const audioWorkIds = new Set(
+  researchSamples.filter((sample) => isListeningVersion(sample)).map((sample) => sample.id),
+)
 
 export function isSpecialtyId(value: string): value is SpecialtyId {
   return specialtyDefinitions.some((specialty) => specialty.id === value)
@@ -64,7 +69,7 @@ export function specialtyCount(id: SpecialtyId): number {
 }
 
 export function specialtyRecordingCount(id: SpecialtyId): number {
-  return researchSamples.filter((sample) => workSpecialties(sample.id).some((item) => item.id === id)).length
+  return researchSamples.filter((sample) => isListeningVersion(sample) && workSpecialties(sample.id).some((item) => item.id === id)).length
 }
 
 export function hasResearchAudio(workId: string): boolean {

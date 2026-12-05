@@ -4,7 +4,7 @@ import ClLibraryMap from '@/components/ClLibraryMap.vue'
 import { catalogAvailability, catalogDocumentTitle, catalogEntries, catalogVolumeInfo } from '@/research/catalog'
 import { documentUrl, documentsForWork, governanceDocuments, researchDocuments } from '@/research/documents'
 import { hallContent, hallRecords, recordSearchText, type ResearchHall } from '@/research/library'
-import { researchSamples } from '@/research/samples'
+import { listeningSamples, researchSamples } from '@/research/samples'
 import { hasResearchAudio, specialtyCatalog, workSpecialties } from '@/research/specialties'
 
 type ResultKind = 'music' | 'catalog' | ResearchHall | 'document'
@@ -31,7 +31,7 @@ const filters = [
   { value: 'document', label: '研究文档' },
 ] as const
 const hallCards = [
-  { id: 'music', title: '儿童音乐馆', to: '/music', count: `${specialtyCatalog.length} 条作品目录`, note: `${catalogEntries.length} 首公开目录 · ${researchSamples.length} 首可试听 · 8 个专题`, tone: 'music' },
+  { id: 'music', title: '儿童音乐馆', to: '/music', count: `${specialtyCatalog.length} 条作品目录`, note: `${catalogEntries.length} 首公开目录 · ${listeningSamples(researchSamples).length} 首可试听 · 8 个专题`, tone: 'music' },
   { id: 'story', title: '儿童故事馆', to: '/story', count: `${hallRecords('story').length} 条研究记录`, note: '9 个目录组 · 来源与五维状态', tone: 'story' },
   { id: 'poetry', title: '古诗词馆', to: '/poetry', count: `${hallRecords('poetry').length} 条研究记录`, note: '10 个专题 · 版本与资产线索', tone: 'poetry' },
 ] as const

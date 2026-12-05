@@ -33,6 +33,10 @@ export interface ResearchVersion {
   sourceDate?: string
   downloadedFile?: string
   downloadedFormat?: string
+  /** The upstream file before any server-side transcode, when one exists. */
+  originalFile?: string
+  /** The id of the track on the source platform, when the source exposes one. */
+  sourceTrackId?: string
   deliveryNote?: string
   licenseUrl?: string
   licenseNote?: string
@@ -100,6 +104,83 @@ export const researchSamples = sampleRecords as ResearchSample[]
 
 export function sampleCategory(sample: ResearchVersion): 'internal' | 'generated' | 'open' {
   return sample.sampleType ?? 'open'
+}
+
+/**
+ * Is this a program-synthesised demonstration clip rather than a real
+ * recording of the song?
+ *
+ * The `sampleType` field cannot answer this on its own: eight of the
+ * generated files were filed as "open" because their licence text was CC0,
+ * even though no external audio was ever fetched for them. The reliable
+ * signal is provenance, not the label - a real recording always points at
+ * an audio file that came from somewhere else (a download URL, a source
+ * track id, or an original upload), while a synthesised clip only carries
+ * the local generator's own fingerprint.
+ *
+ * The two tests are deliberately independent: `hasExternalSource` checks
+ * provenance, `GENERATED_FINGERPRINTS` checks the generator's own wording.
+ * They agree on every record in the current data set, and the unit tests
+ * assert that they never disagree, so a future record that is mislabelled
+ * one way is still caught the other way.
+ */
+const GENERATED_FINGERPRINTS = [
+  /程序合成/,
+  /由\s*build_china_library\.py\s*生成/,
+  /本地生成的原创/,
+  /生成全新音型/,
+  /未引用外部录音/,
+  /原创播放示范/,
+]
+
+/** Does this version point at audio that was fetched from an outside source? */
+export function hasExternalSource(version: ResearchVersion): boolean {
+  return Boolean(version.downloadedFile || version.originalFile || version.sourceTrackId)
+}
+
+/**
+ * True when the audio was produced by the prototype's own synthesiser
+ * instead of being recorded by someone.
+ *
+ * These clips are not the song: they carry no melody of the work and no
+ * voice. They exist only so a card can be exercised, so they must never be
+ * presented as a listening version of the song.
+ */
+export function isGeneratedClip(version: ResearchVersion): boolean {
+  if (version.sampleType === 'generated') return true
+  const wording = [version.kind, version.attribution, version.deliveryNote, version.changes, version.sourceTitle]
+    .filter(Boolean)
+    .join(' | ')
+  return GENERATED_FINGERPRINTS.some((pattern) => pattern.test(wording))
+}
+
+/**
+ * A version worth putting in front of a reader: a real recording of the
+ * song, with something to listen to.
+ *
+ * "Real" is not enough on its own - a recitation with no melody, and a toy
+ * music box playing someone else's tune, are both genuine recordings but
+ * neither is a version of the song you can hear sung. Those are kept in the
+ * record and described honestly, but they are not offered as the song's
+ * listening version.
+ */
+export function isListeningVersion(version: ResearchVersion): boolean {
+  if (isGeneratedClip(version)) return false
+  if (!hasExternalSource(version)) return false
+  const wording = [version.kind, version.attribution, version.deliveryNote, version.changes, version.versionNote]
+    .filter(Boolean)
+    .join(' | ')
+  return !/音效|朗诵|诵读|念诵|口述|口白|无旋律|非歌曲演唱/.test(wording)
+}
+
+/** Samples whose audio may be shown to a reader as a listening version. */
+export function listeningSamples(samples: ResearchSample[]): ResearchSample[] {
+  return samples.filter((sample) => isListeningVersion(sample))
+}
+
+/** Every version of a sample that may be shown to a reader. */
+export function listeningVersions(sample: ResearchSample): ResearchVersion[] {
+  return [sample, ...(sample.variants ?? [])].filter((version) => isListeningVersion(version))
 }
 
 export function sourceLabel(sample: ResearchVersion): string {

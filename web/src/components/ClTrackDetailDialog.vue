@@ -8,6 +8,7 @@ import {
   assetUrl,
   externalUrl,
   formatBytes,
+  listeningVersions,
   rightsNote,
   sourceLabel,
   type ResearchSample,
@@ -23,7 +24,10 @@ const emit = defineEmits<{
 
 const dialog = ref<HTMLDialogElement | null>(null)
 const selectedIndex = ref(0)
-const versions = computed<ResearchVersion[]>(() => props.sample ? [props.sample, ...(props.sample.variants ?? [])] : [])
+// Only versions a reader may hear as this song: the prototype's own
+// synthesised clips and melody-less recitations stay in the research record
+// but are not offered as versions of the work.
+const versions = computed<ResearchVersion[]>(() => props.sample ? listeningVersions(props.sample) : [])
 const selectedVersion = computed(() => versions.value[selectedIndex.value] ?? null)
 const rightsText = computed(() => selectedVersion.value ? rightsNote(selectedVersion.value) : '')
 const sourcePage = computed(() => externalUrl(selectedVersion.value?.sourcePage))
