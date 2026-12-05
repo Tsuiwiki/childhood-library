@@ -15,16 +15,37 @@ const {
 } = useAudioPlayer()
 const mobileOpen = ref(false)
 const isResearchHall = computed(() => ['story', 'poetry'].includes(String(route.name)))
-const navItems = [
-  { label: '资料总览', to: '/library', external: false },
-  { label: '百年儿歌目录', to: '/music/catalog', external: false },
-  { label: '已发布作品', to: '/catalog', external: false },
-  { label: '音乐馆', to: '/music', external: false },
-  { label: '已有录音', to: '/works', external: false },
-  { label: '故事馆', to: '/story', external: false },
-  { label: '古诗词馆', to: '/poetry', external: false },
-  { label: '研究资源库', to: '/research.html', external: true },
+
+interface NavItem { label: string; to: string }
+interface NavGroup { id: string; title: string; items: NavItem[] }
+
+// The header lists destinations, not pages: three halls to walk into, then the
+// lookups that answer questions, then the one archive page that still lives
+// outside the Vue app. "书房首页" is not repeated here — the brand mark is the
+// home link, and the mobile menu keeps a dedicated entry for it.
+const navGroups: NavGroup[] = [
+  {
+    id: 'venues',
+    title: '三座馆',
+    items: [
+      { label: '儿童音乐馆', to: '/music' },
+      { label: '儿童故事馆', to: '/story' },
+      { label: '古诗词馆', to: '/poetry' },
+    ],
+  },
+  {
+    id: 'lookup',
+    title: '查资料',
+    items: [
+      { label: '资料总览', to: '/library' },
+      { label: '百年儿歌目录', to: '/music/catalog' },
+      { label: '已发布作品', to: '/catalog' },
+      { label: '已有录音', to: '/works' },
+      { label: '儿歌音源链接', to: '/music/sources' },
+    ],
+  },
 ]
+const archiveNav = { label: '研究资源库', to: '/research.html' }
 
 watch(() => route.fullPath, () => { mobileOpen.value = false })
 </script>
@@ -35,11 +56,12 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
       <div class="shell header-inner">
         <RouterLink class="brand" to="/" aria-label="返回童年书房首页">童年书房 <small>CHILDHOOD<br>LIBRARY</small></RouterLink>
         <nav class="desktop-nav" aria-label="主导航">
-          <RouterLink to="/">书房首页</RouterLink>
-          <template v-for="item in navItems" :key="item.to">
-            <a v-if="item.external" :href="item.to">{{ item.label }}</a>
-            <RouterLink v-else :to="item.to">{{ item.label }}</RouterLink>
-          </template>
+          <span v-for="group in navGroups" :key="group.id" class="nav-group">
+            <RouterLink v-for="item in group.items" :key="item.to" :to="item.to">{{ item.label }}</RouterLink>
+          </span>
+          <span class="nav-group nav-group--archive">
+            <a :href="archiveNav.to">{{ archiveNav.label }} <span aria-hidden="true">↗</span></a>
+          </span>
         </nav>
         <button
           class="menu-toggle"
@@ -52,11 +74,16 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
         ><span></span><span></span><span></span></button>
       </div>
       <nav v-if="mobileOpen" id="mobile-nav" class="shell mobile-nav" aria-label="移动端导航" @keydown.esc="mobileOpen = false">
-        <RouterLink to="/">书房首页</RouterLink>
-        <template v-for="item in navItems" :key="item.to">
-          <a v-if="item.external" :href="item.to">{{ item.label }}</a>
-          <RouterLink v-else :to="item.to">{{ item.label }}</RouterLink>
-        </template>
+        <RouterLink class="mobile-nav__home" to="/">书房首页</RouterLink>
+        <div v-for="group in navGroups" :key="group.id" class="nav-group">
+          <span class="nav-group__title">{{ group.title }}</span>
+          <div class="nav-group__items">
+            <RouterLink v-for="item in group.items" :key="item.to" :to="item.to">{{ item.label }}</RouterLink>
+          </div>
+        </div>
+        <div class="nav-group nav-group--archive">
+          <a :href="archiveNav.to">{{ archiveNav.label }} <span aria-hidden="true">↗</span></a>
+        </div>
       </nav>
     </header>
 
@@ -86,12 +113,25 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
 .brand { display: inline-flex; align-items: center; min-height: 48px; margin-right: auto; text-decoration: none; font-family: var(--serif); font-size: 24px; font-weight: 900; letter-spacing: 0.08em; white-space: nowrap; }
 .brand small { margin-left: 11px; padding-left: 11px; border-left: 2px solid var(--ink); font-family: var(--sans); font-size: 11px; font-weight: 700; line-height: 1.25; letter-spacing: 0.08em; }
 .desktop-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+/* Desktop: the groups read as three blocks separated by a rule, so a visitor
+   sees "three halls, then the lookups" instead of one flat list. */
+.desktop-nav .nav-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.desktop-nav .nav-group + .nav-group { margin-left: 10px; padding-left: 10px; border-left: 2px solid var(--ink); }
 .desktop-nav a, .mobile-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 11px; text-decoration: none; font-size: 15px; font-weight: 800; }
 .desktop-nav a:hover, .desktop-nav a.router-link-active, .mobile-nav a.router-link-active { text-decoration: underline 3px var(--red); text-underline-offset: 6px; }
 .menu-toggle { display: none; width: 48px; height: 48px; padding: 11px; border: var(--line); background: var(--yellow); box-shadow: 3px 3px 0 var(--ink); /* taste-skill-ignore: 保留原型移动菜单按钮硬阴影。 */ }
 .menu-toggle span { display: block; width: 100%; height: 2px; margin: 4px 0; background: var(--ink); }
-.mobile-nav { padding: 8px 0 18px; border-top: 2px solid var(--ink); }
-.mobile-nav a { width: 100%; border-bottom: 1px dashed var(--ink); /* taste-skill-ignore: 保留原型移动导航虚线分隔。 */ }
+/* Mobile: the menu is a directory, not a link dump. Each group gets a label
+   and a two-column card grid, so eight destinations take four rows instead of
+   eight dashed lines. */
+.mobile-nav { padding: 14px 0 24px; border-top: 2px solid var(--ink); }
+.mobile-nav__home { display: flex; align-items: center; width: 100%; min-height: 50px; margin-bottom: 18px; padding: 8px 14px; border: 2px solid var(--ink); background: var(--yellow); box-shadow: 4px 4px 0 var(--ink); /* taste-skill-ignore: 保留原型移动菜单硬阴影。 */ font-size: 16px; font-weight: 900; }
+.mobile-nav .nav-group + .nav-group { margin-top: 18px; }
+.nav-group__title { display: block; margin-bottom: 9px; font-size: 12px; font-weight: 900; letter-spacing: .16em; color: var(--ink-soft); }
+.nav-group__items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.mobile-nav .nav-group__items a, .mobile-nav .nav-group--archive a { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--ink); background: var(--paper-light); box-shadow: 3px 3px 0 var(--ink); /* taste-skill-ignore: 移动导航入口改用纸片卡硬阴影。 */ font-size: 15px; font-weight: 800; }
+.mobile-nav .nav-group--archive { margin-top: 18px; }
+.mobile-nav .nav-group--archive a { width: 100%; }
 main { flex: 1; }
 .site-footer { padding-block: 22px; border-top: var(--line); font-size: 13px; }
 .site-footer code { padding: 1px 5px; background: rgba(25, 25, 23, 0.08); }
