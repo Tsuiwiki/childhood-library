@@ -33,7 +33,11 @@ withDefaults(
   padding: 18px 16px;
   border: var(--line);
   background: var(--paper-light);
-  box-shadow: 5px 5px 0 var(--ink);
+  /* The tone stripe is decorative: the kicker text carries the label, so the
+     stripe never has to pass 3:1 to stay legible. Ink text + a 4px colour
+     stripe keeps the five card tones distinguishable without putting a
+     failing colour behind 12px type. */
+  box-shadow: inset 4px 0 0 var(--tone), 5px 5px 0 var(--ink);
   text-align: left;
 }
 .cl-card--red { --tone: var(--red); }
@@ -41,7 +45,11 @@ withDefaults(
 .cl-card--blue { --tone: var(--blue); }
 .cl-card--green { --tone: var(--green); }
 .cl-card--brown { --tone: var(--brown); }
-.cl-card__kicker { font-size: 12px; font-weight: 900; letter-spacing: 0.1em; color: var(--tone); }
+/* 12px type on --paper-light needs 4.5:1. --tone cannot provide it: red is
+   3.74:1, green 3.37:1, blue 6.35:1, brown 5.31:1, yellow 1.67:1.
+   --ink-soft on --paper-light is 8.80:1, so the kicker is ink-soft and the
+   tone only ever paints a shape. */
+.cl-card__kicker { font-size: 12px; font-weight: 900; letter-spacing: 0.1em; color: var(--ink-soft); }
 .cl-card__title { margin: 0; font-family: var(--serif); font-size: 20px; font-weight: 900; }
 .cl-card__body { font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
 .cl-card__badge {
