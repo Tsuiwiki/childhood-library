@@ -19,3 +19,23 @@
   --serif: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
   --sans: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
 }
+
+/* Phase 3 additions (cover wall / constellation / command palette).
+ * These extend the palette; the core tokens above stay untouched so the
+ * prototypes remain the single source of truth.
+ */
+:root {
+  /* 8 专题色相补齐（06/07/08） */
+  --teal: #2f7d78;
+  --purple: #6b4f9c;
+  --pink: #b23a5c;
+
+  /* 夜间面板令牌 —— 仅供星图等局部暗色面板使用，不做全站暗色 */
+  --night-bg: #14161f;
+  --night-text: #e8e2d2;
+  --night-accent: #f1bd32;
+  --night-line: rgba(232, 226, 210, 0.28);
+
+  /* 播放按钮按下态：原绿底白字对比度仅 3.37:1，低于 WCAG AA 4.5:1 */
+  --accent-green-fill: #5c7a33;   /* 对白字 4.71:1 */
+}
