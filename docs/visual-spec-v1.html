@@ -211,7 +211,7 @@ ul{margin:0;padding:0;list-style:none}
       <tr><td><span class="chip" style="background:#f4eddc"></span>纸底</td><td><code>--paper</code></td><td class="num">#f4eddc</td><td>页面底色</td><td>—</td></tr>
       <tr><td><span class="chip" style="background:#fffaf0"></span>浅纸</td><td><code>--paper-light</code></td><td class="num">#fffaf0</td><td>卡片、藏书签、代码块</td><td>—</td></tr>
       <tr><td><span class="chip" style="background:#191917"></span>墨</td><td><code>--ink</code></td><td class="num">#191917</td><td>正文、边框</td><td>17.0:1</td></tr>
-      <tr><td><span class="chip" style="background:#4a4841"></span>次级墨</td><td><code>--ink-soft</code></td><td class="num">#4a4841</td><td>辅助文字</td><td>7.84:1</td></tr>
+      <tr><td><span class="chip" style="background:#4a4841"></span>次级墨</td><td><code>--ink-soft</code></td><td class="num">#4a4841</td><td>辅助文字</td><td>7.84:1（<code>--paper</code> 底）<br><b>8.80:1</b>（<code>--paper-light</code> 底）</td></tr>
       <tr><td><span class="chip" style="background:#e64a38"></span>品牌红</td><td><code>--red</code></td><td class="num">#e64a38</td><td><b>只能当图形条，不能当文字</b></td><td>3.33:1</td></tr>
       <tr><td><span class="chip" style="background:#739348"></span>品牌绿</td><td><code>--green</code></td><td class="num">#739348</td><td><b>只能当图形条</b></td><td>3.00:1</td></tr>
       <tr><td><span class="chip" style="background:#f1bd32"></span>品牌黄</td><td><code>--yellow</code></td><td class="num">#f1bd32</td><td><b>不能当文字，也不能当焦点环</b></td><td>1.49:1</td></tr>
@@ -425,6 +425,8 @@ ul{margin:0;padding:0;list-style:none}
       <tr><td>主按钮</td><td>min-height 44px，3px 墨边 + 4px 硬投影。可听用 <code>#f1bd32</code> 底、念白用 <code>#2858b8</code> 底米白字、按压 <code>#46612b</code></td></tr>
       <tr><td>按钮样式由 shape 派生</td><td><code>full → .btn--play</code> 黄底 <code>#f1bd32</code>　｜　<code>half → .btn--spoken</code> 蓝底 <code>#2858b8</code> + 米白字　｜　<code>empty → .btn</code> 纸面底。<b>只有前两种用高对比按钮</b> —— 72% 的卡是 empty，黄色必须是稀缺信号，不是默认</td></tr>
       <tr><td>网格</td><td>4/3/1 列，gap 24px，<code>align-items: stretch</code>；藏书签 flex column，底部条 <code>margin-top: auto</code> 贴底</td></tr>
+      <tr><td>目录状态卡 kicker（<code>ClCard</code>）</td><td>文字 <b><code>--ink-soft</code></b>，12px / 900 / <code>letter-spacing: .1em</code>。背景是 <code>--paper-light</code> → 实测 <b>8.80:1</b>（同一色在 <code>--paper</code> 上是 7.84:1，两个底色不要混用）。<b>禁止用 tone 上色</b>：五个 tone 在 <code>--paper-light</code> 上分别是红 3.74 / 绿 3.37 / 蓝 6.35 / 棕 5.31 / <b>黄 1.67</b> —— 12px 正文全部不达 AA</td></tr>
+      <tr><td>目录状态卡 tone 条</td><td><code>box-shadow: inset 4px 0 0 var(--tone), 5px 5px 0 var(--ink)</code>。不占布局、不改 3px 墨边语言，色条贴左边框内侧。<b>色条是装饰，不承载语义</b>（分类信息由 kicker 文字承担），因此不适用 1.4.11 的 3:1。<b>已知取舍：黄色 1.67:1 在纸面上几乎看不见</b> —— 若将来要把 tone 升级为<b>语义分类色</b>，必须换成 <code>--spec-*</code> 八档纸面色（4.60–7.12:1），<b>不能继续用品牌原色</b></td></tr>
     </tbody>
   </table>
 </section>
@@ -497,7 +499,7 @@ ul{margin:0;padding:0;list-style:none}
     <tbody>
       <tr><td class="num">1</td><td>封面墙列数</td><td><b>桌面 4 列</b>（1240px 容器、gap 14px → 卡宽 299px → 墨框 3.0px，与卡片 3px 边同重，整卡读作一张纸）。<b>禁止 5–8 列</b>：5 列 236px → 墨框 2.36px &lt; 卡片 3px 边，读作「图被贴进框」；8 列 142px → 墨框 1.42px，低于全站 1.6px 下限。响应式沿用 <b>≤1000px 3 列 / ≤640px 2 列</b>（分别 308px / 291px，同样落在 299px 附近，墨框始终 ≈3px）</td></tr>
       <tr><td class="num">2</td><td>信息由 DOM 承担</td><td>卡片 DOM 必须以 ≥12px 复刻 <b>题名 / 编号 / 类别 / 状态</b>。SVG 内的题名、编号、caption 一律是装饰纹理，不承担信息职责。<code>alt</code> ＝ <code>《题名》封面 · 本站程序绘制的主题小景</code>；CN-C01 例外 → <code>《让我们荡起双桨》封面 · 原稿插画</code></td></tr>
-      <tr><td class="num">3</td><td>排布 = 构图簇轮转</td><td>把 105 首按 28 个构图簇分组，组内按 ID 升序，再<b>按轮次展开</b>（第 1 轮每簇出 1 首，第 2 轮再出 1 首…）。保证：<b>任意相邻两张必来自不同构图簇</b>；同簇两次出现的水平距离 ≥ 27 张。需一张静态映射 <code>coverCluster</code>（105 → 28），实现为一张静态 TS 表，<b>不要运行时哈希 SVG</b></td></tr>
+      <tr><td class="num">3</td><td>排布 = 构图簇打散</td><td><b>大簇先占偶数位</b>：把 105 张按 28 个构图簇分组，组内按 ID 升序；最大簇（14 张）先放到 <code>round(j × 104 ÷ 13)</code> 这些位置（正好 0, 8, 16, …, 104），再依次处理下一大的簇，落到还空着的、最接近目标位置的空位上。<br>两条保证（由 <code>web/tests/cover-clusters.spec.ts</code> 验证）：<b>① 任意相邻两张来自不同构图簇；② 同一构图簇的任意两次出现间隔 ≥ 8 张</b> —— 8 是<b>数学最优值</b>：最大簇 14 张、13 个间隔要塞进 105 个位置，<code>104 ÷ 13 = 8</code>，再大就排不下。<br><b>「重复」本身是数学必然</b>：28 套构图撑 105 张封面，排布只能把重复<b>摊匀</b>，不能消灭它 —— 真正的解法是增加构图数。缓解因素是同一套构图内部还有 4–5 种 accent 色变化，缩略图尺寸下不完全像同一张。<br>实现：<code>web/src/data/coverClusters.ts</code>（<code>import { interleaveByCoverCluster } from '@/data/coverClusters'</code>）。<b>不要运行时哈希 SVG。</b></td></tr>
       <tr><td class="num">4</td><td>诚实文案</td><td>区段标题写「105 首有封面的歌 / 同一套剪贴簿小景，本站程序绘制」，<b>不写「我们画过的」「手绘」「一歌一画」</b>。卡内不逐张标注（104 张免责声明会变成噪音），只在<b>区段层说一次</b>。详情页 figcaption 改为「童年书房程序绘制的主题小景封面」，CN-C01 例外</td></tr>
       <tr><td class="num">5</td><td>accent 不作分类色</td><td>封面里那 5 种品牌原色没有图例、没有含义、一首歌拿哪色取决于构图而非题材 → <b>不做分类、不设图例、不参与任何筛选</b>。分类靠专题筛选器</td></tr>
       <tr><td class="num">6</td><td>封面墙只收有封面的歌</td><td><b>105 首，不多不少</b>。无封面的 214 首走藏书签列表，<b>不在封面墙里出现「＋待采集」占位卡</b>（105 封面 ↔ 105 策展档案是同一集合，没有「计划内要画还没画」的插画）</td></tr>
