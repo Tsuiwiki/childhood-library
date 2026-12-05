@@ -32,6 +32,11 @@ var/
 *.db
 *.dump
 
+# `data/` above is not root-only, so it would swallow the source directory
+# web/src/data/ as well. The cover-cluster table there is source code and
+# must stay tracked.
+!web/src/data/
+
 # Editors / OS
 .idea/
 .vscode/
@@ -66,3 +71,8 @@ design-demos/*.jpg
 design-demos/shots-*/
 design-demos/_cover_check.*
 design-demos/probe-commons-run.log
+
+# Generated at build time by web/scripts/sync-song-assets.mjs.
+# The SVG sources stay tracked in design-demos/song-assets/; only the copy
+# that Vite serves from the site root is ignored.
+web/public/song-assets/
