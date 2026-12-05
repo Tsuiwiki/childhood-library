@@ -23,19 +23,45 @@
 /* Phase 3 additions (cover wall / constellation / command palette).
  * These extend the palette; the core tokens above stay untouched so the
  * prototypes remain the single source of truth.
+ * Values follow docs/visual-spec-v1.html (视觉规范 v1.1) — that page is the
+ * implementation source of truth for Phase 3; change the page, change here.
  */
 :root {
-  /* 8 专题色相补齐（06/07/08） */
-  --teal: #2f7d78;
-  --purple: #6b4f9c;
-  --pink: #b23a5c;
-
   /* 夜间面板令牌 —— 仅供星图等局部暗色面板使用，不做全站暗色 */
-  --night-bg: #14161f;
+  --night-bg: #141a2e;
+  --night-bg-2: #222a44;
+  --night-gap: #3a4058;
+  --night-line: #3a4058;
   --night-text: #e8e2d2;
-  --night-accent: #f1bd32;
-  --night-line: rgba(232, 226, 210, 0.28);
+  --night-text-2: #8b96b8;
+  --night-focus: #f1bd32;
+  --night-accent: #f1bd32; /* 与 --night-focus 同值，兼容早期命名 */
+
+  /* 8 专题色 · 纸面档（文字 / 边条 / 色点） */
+  --spec-childhood: #b03a2a;
+  --spec-nature: #46612b;
+  --spec-play: #8a6410;
+  --spec-lullaby: #23509f;
+  --spec-classical: #7a4f2e;
+  --spec-world: #1f6b66;
+  --spec-forgotten: #5b4183;
+  --spec-original: #a32c4c;
+
+  /* 8 专题色 · 夜间档（星图节点 fill / stroke） */
+  --spec-childhood-night: #ff7a63;
+  --spec-nature-night: #a2cc5f;
+  --spec-play-night: #f7ce56;
+  --spec-lullaby-night: #7fa6ef;
+  --spec-classical-night: #d3a273;
+  --spec-world-night: #64c5bc;
+  --spec-forgotten-night: #b096dd;
+  --spec-original-night: #f2899f;
+
+  /* 8 专题色相补齐（06/07/08），与上面的纸面档同值 */
+  --teal: #1f6b66;
+  --purple: #5b4183;
+  --pink: #a32c4c;
 
   /* 播放按钮按下态：原绿底白字对比度仅 3.37:1，低于 WCAG AA 4.5:1 */
-  --accent-green-fill: #5c7a33;   /* 对白字 4.71:1 */
+  --accent-green-fill: #46612b;   /* 对白字 5.99:1，同视觉规范 v1.1 */
 }

@@ -64,13 +64,16 @@ function hint(song: CoverWallSong): string | undefined {
 <template>
   <section class="cl-cover-wall" aria-label="儿歌封面墙">
     <header class="cl-cover-wall__head">
-      <h2 class="cl-cover-wall__title">封面墙 · 一图看尽曲库</h2>
+      <h2 class="cl-cover-wall__title">儿歌封面墙</h2>
+      <p class="cl-cover-wall__lead">
+        按登记顺序排开的封面。点标区分素材状态：实心点＝可听，空心圈＝有词谱，无点＝仅目录。
+      </p>
       <p class="cl-cover-wall__summary" role="status" aria-live="polite">
         <span class="cl-cover-wall__count">共 {{ summary.total }} 首</span>
-        <span class="cl-cover-wall__stat">可听 {{ summary.counts.audible }}</span>
-        <span class="cl-cover-wall__stat">有词谱 {{ summary.counts.scored }}</span>
-        <span class="cl-cover-wall__stat">仅目录 {{ summary.counts.catalog }}</span>
-        <span v-if="summary.missingCover" class="cl-cover-wall__stat is-pending">封面待采集 {{ summary.missingCover }}</span>
+        <span class="cl-cover-wall__stat">可听 {{ summary.counts.audible }} 首</span>
+        <span class="cl-cover-wall__stat">有词谱 {{ summary.counts.scored }} 首</span>
+        <span class="cl-cover-wall__stat">仅目录 {{ summary.counts.catalog }} 首</span>
+        <span v-if="summary.missingCover" class="cl-cover-wall__pending-count">封面待采集 {{ summary.missingCover }} 首</span>
       </p>
     </header>
 
@@ -107,7 +110,7 @@ function hint(song: CoverWallSong): string | undefined {
             <p class="cl-cover-wall__meta">
               <span class="cl-cover-wall__status" :class="`is-${song.status}`">
                 <span v-if="song.status !== 'catalog'" class="cl-cover-wall__dot" aria-hidden="true"></span>
-                {{ statusLabels[song.status] }}
+                <span class="cl-cover-wall__badge">{{ statusLabels[song.status] }}</span>
               </span>
               <span v-if="song.era" class="cl-cover-wall__era">{{ song.era }}</span>
             </p>
@@ -124,7 +127,8 @@ function hint(song: CoverWallSong): string | undefined {
 /* 纸签造型沿用原型作品卡：3px 墨边 + 5px 硬阴影，悬停只做两像素的物理位移。 */
 .cl-cover-wall { min-width: 0; }
 .cl-cover-wall__head { margin-bottom: 16px; }
-.cl-cover-wall__title { margin: 0 0 8px; font-family: var(--serif); font-size: clamp(24px, 3vw, 32px); font-weight: 900; }
+.cl-cover-wall__title { margin: 0 0 6px; font-family: var(--serif); font-size: clamp(24px, 3vw, 32px); font-weight: 900; }
+.cl-cover-wall__lead { margin: 0 0 10px; max-width: 680px; color: var(--ink-soft); font-size: 14px; }
 .cl-cover-wall__summary {
   display: flex;
   flex-wrap: wrap;
@@ -139,7 +143,12 @@ function hint(song: CoverWallSong): string | undefined {
 }
 .cl-cover-wall__count { font-family: var(--serif); font-size: 18px; font-weight: 900; }
 .cl-cover-wall__stat { color: var(--ink-soft); }
-.cl-cover-wall__stat.is-pending { color: var(--red); }
+.cl-cover-wall__pending-count {
+  padding: 1px 8px;
+  border: 2px dashed var(--ink);
+  font-size: 12px;
+  font-weight: 900;
+}
 
 .cl-cover-wall__grid {
   display: grid;
@@ -203,11 +212,20 @@ function hint(song: CoverWallSong): string | undefined {
   margin: 0;
   font-size: 12px;
 }
-/* 三种采集状态靠点的形状区分：实心=可听、空心=有词谱、无点=仅目录。 */
-.cl-cover-wall__status { display: inline-flex; align-items: center; gap: 5px; font-weight: 900; }
-.cl-cover-wall__status.is-audible { color: var(--ink); }
-.cl-cover-wall__status.is-scored,
-.cl-cover-wall__status.is-catalog { color: var(--ink-soft); }
+/* 三种采集状态靠点标与徽标双重区分：实心点=可听、空心圈=有词谱、无点=仅目录。
+ * 徽标样式对齐视觉规范 v1.1：墨底实心 / 描边 / 虚线，圆角 0。 */
+.cl-cover-wall__status { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; }
+.cl-cover-wall__badge {
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  background: var(--paper-light);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 800;
+}
+.cl-cover-wall__status.is-audible .cl-cover-wall__badge { background: var(--ink); color: var(--paper-light); }
+.cl-cover-wall__status.is-scored .cl-cover-wall__badge { background: transparent; }
+.cl-cover-wall__status.is-catalog .cl-cover-wall__badge { border-style: dashed; background: transparent; }
 .cl-cover-wall__dot {
   display: inline-block;
   width: 9px;

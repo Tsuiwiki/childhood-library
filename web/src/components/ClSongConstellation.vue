@@ -15,6 +15,8 @@ export interface StarSong {
   specialty?: string
   specialtyId?: string
   status: StarStatus
+  /** 有专属插画 -> 半径 6px；无插画 -> 半径 4px */
+  hasCover?: boolean
 }
 
 const props = withDefaults(defineProps<{
@@ -27,28 +29,26 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ (e: 'select', slug: string): void }>()
 
-/* ---- 固定坐标轴范围：X 轴是年代，Y 轴没有语义 ---- */
-const YEAR_MIN = 1895
-const YEAR_MAX = 2020
-const GAP_START = 1949
-const GAP_END = 1999
+/* ---- 视觉规范 v1.1（docs/visual-spec-v1.html）：绘图区 1040 × 544 ---- */
+const PLOT_W = 1040
+const PLOT_H = 544
+const ZONE_HEADER = 52      // 分段标题带的高度
+const ZONE_PAD = 14         // 分段内边距
+const NODE_SPACING = 30     // 节点最小中心距（规范实测 36—43px）
+const HIT_SIZE = 24         // 命中区 24×24 透明矩形
+const FOCUS_SIZE = 28       // 焦点环 24 + 2×2 offset
+const RADIUS_WITH_COVER = 6 // 有专属插画
+const RADIUS_BOOK_ONLY = 4  // 仅书目
 
-const VIEW_W = 1000
-const VIEW_H = 560
-const PAD_LEFT = 58
-const PAD_RIGHT = 26
-const PAD_TOP = 26
-const PAD_BOTTOM = 48
-const PLOT_W = VIEW_W - PAD_LEFT - PAD_RIGHT
-const PLOT_H = VIEW_H - PAD_TOP - PAD_BOTTOM
+type SegmentId = 'unknown' | 'early' | 'gap' | 'late'
 
-/** 黄金角 137.508° / 360°，逐点旋转后取小数部分即可得到低差异序列。 */
-const GOLDEN_STEP = 137.508 / 360
-
-/** 点径编码素材丰富度（直径 9 / 7 / 5 px）。 */
-const RADIUS_BY_STATUS: Record<StarStatus, number> = { audible: 4.5, scored: 3.5, catalog: 2.5 }
-/** 年代不详的点用更小点径，避免和已有年代的点混淆。 */
-const UNKNOWN_YEAR_RADIUS = 1.5
+/** 分段：段宽固定，点距自适应。 */
+const SEGMENT_DEFS: { id: SegmentId; label: string; note: string; width: number }[] = [
+  { id: 'unknown', label: '年代待考', note: '位置不代表年代', width: 240 },
+  { id: 'early', label: '1900—1948', note: '', width: 470 },
+  { id: 'gap', label: '1949—1999', note: '尚未采集', width: 88 },
+  { id: 'late', label: '2000—2015', note: '', width: 242 },
+]
 
 const STATUS_LABELS: Record<StarStatus, string> = {
   audible: '可听',
@@ -56,21 +56,20 @@ const STATUS_LABELS: Record<StarStatus, string> = {
   catalog: '仅目录',
 }
 
-/** 8 个专题的 fallback 色相，与 tokens.css 的调色板一致。 */
+/** 8 个专题的夜间档色相（星图节点 fill / stroke）。 */
 const FALLBACK_SPECIALTY_COLORS: Record<string, string> = {
-  childhood: '#e64a38',
-  nature: '#739348',
-  play: '#f1bd32',
-  lullaby: '#2858b8',
-  classical: '#8b5e3c',
-  world: '#2f7d78',
-  forgotten: '#6b4f9c',
-  original: '#b23a5c',
+  childhood: '#ff7a63',
+  nature: '#a2cc5f',
+  play: '#f7ce56',
+  lullaby: '#7fa6ef',
+  classical: '#d3a273',
+  world: '#64c5bc',
+  forgotten: '#b096dd',
+  original: '#f2899f',
 }
-const SPARE_HUES = ['#e64a38', '#739348', '#f1bd32', '#2858b8', '#8b5e3c', '#2f7d78', '#6b4f9c', '#b23a5c']
+const SPARE_HUES = ['#ff7a63', '#a2cc5f', '#f7ce56', '#7fa6ef', '#d3a273', '#64c5bc', '#b096dd', '#f2899f']
 
 const ERA_PATTERN = /(\d{4})\s*[—–\-~至]\s*(\d{4})/
-const YEAR_TICKS = [1900, 1920, 1940, 1960, 1980, 2000, 2020]
 
 interface EraRange {
   start: number
@@ -78,21 +77,31 @@ interface EraRange {
   text: string
 }
 
-interface ResolvedPoint {
+interface Node {
   slug: string
   title: string
   x: number
   y: number
   r: number
-  hitR: number
   fill: string
+  /** 只有半实节点需要 45% 的填充，实心与空心都不渲染这个属性 */
+  fillOpacity: number | undefined
   stroke: string
   strokeWidth: number
   color: string
-  filled: boolean
   eraLabel: string
   statusLabel: string
   label: string
+}
+
+interface Segment {
+  id: SegmentId
+  label: string
+  note: string
+  x: number
+  width: number
+  count: number
+  nodes: Node[]
 }
 
 function parseEra(value?: string): EraRange | null {
@@ -102,133 +111,143 @@ function parseEra(value?: string): EraRange | null {
   const first = Number(matched[1])
   const second = Number(matched[2])
   if (!Number.isFinite(first) || !Number.isFinite(second)) return null
-  return {
-    start: Math.min(first, second),
-    end: Math.max(first, second),
-    text: value,
-  }
+  return { start: Math.min(first, second), end: Math.max(first, second), text: value }
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
+function segmentFor(year: number): SegmentId {
+  if (year <= 1948) return 'early'
+  if (year <= 1999) return 'gap'
+  return 'late'
 }
-
-function yearToX(year: number): number {
-  const ratio = clamp((year - YEAR_MIN) / (YEAR_MAX - YEAR_MIN), 0, 1)
-  return PAD_LEFT + ratio * PLOT_W
-}
-
-/** 专题配色：调用方给的优先，其次内置 8 色 fallback，最后从备用色相里补。 */
-const colorMap = computed<Map<string, string>>(() => {
-  const map = new Map<string, string>()
-  const spare = [...SPARE_HUES]
-  for (const song of props.songs) {
-    const id = song.specialtyId
-    if (!id || map.has(id)) continue
-    const provided = props.specialtyColors?.[id]
-    const known = FALLBACK_SPECIALTY_COLORS[id]
-    map.set(id, provided || known || spare.shift() || '#4a4841')
-  }
-  return map
-})
 
 /**
- * 一次算完所有点的坐标、形状与配色：几百首歌也只做一遍线性扫描，
- * 模板里不再做任何计算。
+ * 一次遍历产出全部分段、节点与计数：模板里不再另算，
+ * 避免同一份数据在两个地方算出两个数。
  */
-const points = computed<ResolvedPoint[]>(() => {
-  const drafts = props.songs.map((song) => {
+const model = computed<{ segments: Segment[]; counts: Record<string, number>; colorMap: Map<string, string> }>(() => {
+  const colorMap = new Map<string, string>()
+  const spare = [...SPARE_HUES]
+  const counts: Record<string, number> = { total: 0, audible: 0, scored: 0, catalog: 0, withCover: 0 }
+  const buckets: Record<SegmentId, { order: number; year: number | null; node: Omit<Node, 'x' | 'y'> }[]> = {
+    unknown: [],
+    early: [],
+    gap: [],
+    late: [],
+  }
+
+  props.songs.forEach((song, order) => {
     const exactYear = typeof song.year === 'number' && Number.isFinite(song.year) ? song.year : null
     const era = parseEra(song.eraRange) ?? parseEra(song.eras?.[0])
-    return { song, exactYear, era }
+    const year = exactYear !== null ? exactYear : era ? Math.round((era.start + era.end) / 2) : null
+    const segment: SegmentId = year === null ? 'unknown' : segmentFor(year)
+
+    counts.total += 1
+    if (song.status === 'audible' || song.status === 'scored' || song.status === 'catalog') {
+      counts[song.status] += 1
+    }
+    if (song.hasCover) counts.withCover += 1
+
+    const id = song.specialtyId
+    if (id && !colorMap.has(id)) {
+      const provided = props.specialtyColors?.[id]
+      const known = FALLBACK_SPECIALTY_COLORS[id]
+      colorMap.set(id, provided || known || spare.shift() || '#8b96b8')
+    }
+    const color = colorMap.get(id ?? '') ?? '#8b96b8'
+
+    const radius = song.hasCover ? RADIUS_WITH_COVER : RADIUS_BOOK_ONLY
+    const solid = song.status === 'audible'
+    const half = song.status === 'scored'
+    const eraLabel = exactYear !== null ? `${exactYear} 年` : era ? era.text : '年代待考'
+    const statusLabel = STATUS_LABELS[song.status] ?? '仅目录'
+
+    buckets[segment].push({
+      order,
+      year,
+      node: {
+        slug: song.slug,
+        title: song.title,
+        r: radius,
+        fill: solid ? color : half ? color : 'none',
+        fillOpacity: half ? 0.45 : solid ? 1 : undefined,
+        stroke: color,
+        strokeWidth: solid ? 0 : 2,
+        color,
+        eraLabel,
+        statusLabel,
+        label: `${song.title}，${eraLabel}${song.specialty ? `，${song.specialty}` : ''}，${statusLabel}`,
+      },
+    })
   })
 
-  // 最后一个区间的末端：全库最晚的精确年份或卷年代终点。
-  // 没有任何年代线索时才退回坐标轴右端。
-  let latest: number | null = null
-  for (const draft of drafts) {
-    if (draft.exactYear !== null) latest = latest === null ? draft.exactYear : Math.max(latest, draft.exactYear)
-    if (draft.era) latest = latest === null ? draft.era.end : Math.max(latest, draft.era.end)
+  const segments: Segment[] = []
+  let offset = 0
+  for (const def of SEGMENT_DEFS) {
+    const items = buckets[def.id].slice()
+    // 有年代的按年份排序，没有年代的保持传入顺序。
+    if (def.id !== 'unknown') items.sort((a, b) => (a.year ?? 0) - (b.year ?? 0) || a.order - b.order)
+
+    const usableW = def.width - ZONE_PAD * 2
+    const usableH = PLOT_H - ZONE_HEADER - ZONE_PAD * 2
+    const count = items.length
+    const cols = Math.max(1, Math.min(count || 1, Math.floor(usableW / NODE_SPACING)))
+    const rows = count ? Math.ceil(count / cols) : 0
+    const spacingX = usableW / cols
+    const spacingY = rows ? Math.min(NODE_SPACING, usableH / rows) : NODE_SPACING
+    const startY = ZONE_HEADER + ZONE_PAD + (usableH - rows * spacingY) / 2
+
+    const nodes: Node[] = items.map((item, index) => {
+      const col = Math.floor(index / rows)
+      const row = index % rows
+      // 蛇形填列：相邻列上下交替，视觉上不至于排成一条直线。
+      const rowY = col % 2 === 0 ? row : rows - 1 - row
+      return {
+        ...item.node,
+        x: offset + ZONE_PAD + col * spacingX + spacingX / 2,
+        y: startY + rowY * spacingY + spacingY / 2,
+      }
+    })
+
+    segments.push({ ...def, x: offset, count, nodes })
+    offset += def.width
   }
-  const fallbackYear = latest ?? YEAR_MAX
 
-  const placed = drafts.map((draft) => {
-    const { song, exactYear, era } = draft
-    if (exactYear !== null) {
-      return { song, year: exactYear, precise: true, dated: true, era }
-    }
-    if (era) {
-      // 只有卷年代：落区间中点。
-      return { song, year: (era.start + era.end) / 2, precise: false, dated: true, era }
-    }
-    // 年代不详：落在最后一个区间的末端，点径更小。
-    return { song, year: fallbackYear, precise: false, dated: false, era }
-  })
-
-  // 同年代排在一起，黄金角才能把它们的纵坐标拉开。
-  const ordered = [...placed].sort((a, b) => (a.year - b.year) || a.song.slug.localeCompare(b.song.slug))
-
-  return ordered.map((entry, index) => {
-    const { song, precise, dated, era } = entry
-    const fraction = (index * GOLDEN_STEP) % 1
-    const y = PAD_TOP + (0.05 + 0.9 * fraction) * PLOT_H
-    const radius = dated ? RADIUS_BY_STATUS[song.status] : UNKNOWN_YEAR_RADIUS
-    const color = colorMap.value.get(song.specialtyId ?? '') ?? '#4a4841'
-    const eraLabel = precise
-      ? `${song.year} 年`
-      : era
-        ? era.text
-        : '年代待考'
-    const statusLabel = STATUS_LABELS[song.status]
-    const specialtyLabel = song.specialty ? `，${song.specialty}` : ''
-    return {
-      slug: song.slug,
-      title: song.title,
-      x: yearToX(entry.year),
-      y,
-      r: radius,
-      hitR: Math.max(radius + 5, 10),
-      fill: precise ? color : 'none',
-      stroke: color,
-      strokeWidth: precise ? 1.5 : 2,
-      color,
-      filled: precise,
-      eraLabel,
-      statusLabel,
-      label: `${song.title}，${eraLabel}${specialtyLabel}，${statusLabel}`,
-    }
-  })
+  return { segments, counts, colorMap }
 })
+
+const counts = computed(() => model.value.counts)
+const nodes = computed(() => model.value.segments.flatMap((segment) => segment.nodes))
 
 const specialtyLegend = computed(() => {
   const seen = new Map<string, { name: string; color: string }>()
   for (const song of props.songs) {
     const id = song.specialtyId
     if (!id || seen.has(id)) continue
-    seen.set(id, { name: song.specialty || id, color: colorMap.value.get(id) ?? '#4a4841' })
+    seen.set(id, {
+      name: song.specialty || id,
+      color: model.value.colorMap.get(id) ?? '#8b96b8',
+    })
   }
   return [...seen.entries()].map(([id, item]) => ({ id, name: item.name, color: item.color }))
 })
 
 const hoveredSlug = ref<string | null>(null)
-const hoveredPoint = computed(() => points.value.find((point) => point.slug === hoveredSlug.value) ?? null)
+const hoveredNode = computed(() => nodes.value.find((node) => node.slug === hoveredSlug.value) ?? null)
 const tipStyle = computed(() => {
-  const point = hoveredPoint.value
-  if (!point) return {}
+  const node = hoveredNode.value
+  if (!node) return {}
   return {
-    left: `${(point.x / VIEW_W) * 100}%`,
-    top: `${(point.y / VIEW_H) * 100}%`,
+    left: `${(node.x / PLOT_W) * 100}%`,
+    top: `${(node.y / PLOT_H) * 100}%`,
   }
 })
 
 const svgLabel = computed(() => {
-  const total = points.value.length
-  return `儿歌星图：横轴为 ${YEAR_MIN}—${YEAR_MAX} 年，纵轴无语义按黄金角散开，${GAP_START}—${GAP_END} 年为尚未采集的灰带，共 ${total} 首作品。`
+  const parts = model.value.segments
+    .filter((segment) => segment.id !== 'gap')
+    .map((segment) => `${segment.label} ${segment.count} 首`)
+  return `儿歌星图：共 ${counts.value.total} 首作品，按年代分为 ${parts.join('、')}；1949—1999 尚未采集。纵向位置仅用于排布，不代表含义。`
 })
-
-const gapX = yearToX(GAP_START)
-const gapWidth = yearToX(GAP_END) - gapX
-const ticks = YEAR_TICKS.map((year) => ({ year, x: yearToX(year) }))
 
 function setHover(slug: string | null): void {
   hoveredSlug.value = slug
@@ -244,201 +263,197 @@ function onPointKeydown(event: KeyboardEvent, slug: string): void {
 
 <template>
   <section class="cl-constellation" aria-label="儿歌星图">
-    <header class="cl-constellation__head">
-      <h2 class="cl-constellation__title">儿歌星图 · 年代与素材</h2>
-      <p class="cl-constellation__lead">
-        横轴是年代，纵轴没有含义，只是为了把点散开。点越大表示素材越完整，
-        实心表示有精确年份，空心表示只知道卷年代。
+    <div class="cl-constellation__panel">
+      <h2 class="cl-constellation__title">儿歌星图</h2>
+      <p class="cl-constellation__caption">
+        共 {{ counts.total }} 首 · {{ counts.total }} 个节点 ·
+        可听 {{ counts.audible }} 首 · 有词谱 {{ counts.scored }} 首 · 仅目录 {{ counts.catalog }} 首
       </p>
-    </header>
 
-    <figure class="cl-constellation__figure">
-      <div class="cl-constellation__plot">
-        <svg
-          class="cl-constellation__svg"
-          :viewBox="`0 0 ${VIEW_W} ${VIEW_H}`"
-          role="img"
-          :aria-label="svgLabel"
-          preserveAspectRatio="xMidYMid meet"
-        >
-          <title>{{ svgLabel }}</title>
+      <div class="cl-constellation__scroll">
+        <div class="cl-constellation__plot">
+          <svg
+            class="cl-constellation__svg"
+            :viewBox="`0 0 ${PLOT_W} ${PLOT_H}`"
+            role="img"
+            :aria-label="svgLabel"
+            preserveAspectRatio="xMidYMid meet"
+          >
+            <title>{{ svgLabel }}</title>
 
-          <!-- 尚未采集的年代灰带 -->
-          <rect
-            class="cl-constellation__gap"
-            :x="gapX"
-            :y="PAD_TOP"
-            :width="gapWidth"
-            :height="PLOT_H"
-          />
-          <text
-            class="cl-constellation__gap-label"
-            :x="gapX + gapWidth / 2"
-            :y="PAD_TOP + 20"
-            text-anchor="middle"
-          >尚未采集</text>
-
-          <line
-            class="cl-constellation__axis"
-            :x1="PAD_LEFT"
-            :y1="PAD_TOP + PLOT_H"
-            :x2="PAD_LEFT + PLOT_W"
-            :y2="PAD_TOP + PLOT_H"
-          />
-          <g v-for="tick in ticks" :key="tick.year">
-            <line
-              class="cl-constellation__tick"
-              :x1="tick.x"
-              :y1="PAD_TOP + PLOT_H"
-              :x2="tick.x"
-              :y2="PAD_TOP + PLOT_H + 6"
+            <!-- 分段底色：两个年代段用浅一档的夜色，灰带用 --night-gap -->
+            <rect
+              v-for="segment in model.segments"
+              :key="segment.id"
+              class="cl-constellation__zone"
+              :class="`is-${segment.id}`"
+              :x="segment.x"
+              y="0"
+              :width="segment.width"
+              :height="PLOT_H"
             />
             <text
-              class="cl-constellation__tick-label"
-              :x="tick.x"
-              :y="PAD_TOP + PLOT_H + 24"
-              text-anchor="middle"
-            >{{ tick.year }}</text>
-          </g>
+              v-for="segment in model.segments"
+              :key="`${segment.id}-label`"
+              class="cl-constellation__zone-label"
+              :x="segment.x + ZONE_PAD"
+              :y="22"
+            >{{ segment.label }}</text>
+            <text
+              v-for="segment in model.segments"
+              :key="`${segment.id}-note`"
+              class="cl-constellation__zone-note"
+              :x="segment.x + ZONE_PAD"
+              :y="40"
+            >{{ segment.note || `${segment.count} 首` }}</text>
 
-          <g
-            v-for="point in points"
-            :key="point.slug"
-            class="cl-constellation__point"
-            role="button"
-            tabindex="0"
-            :aria-label="point.label"
-            @click="emit('select', point.slug)"
-            @keydown="onPointKeydown($event, point.slug)"
-            @mouseenter="setHover(point.slug)"
-            @mouseleave="setHover(null)"
-            @focus="setHover(point.slug)"
-            @blur="setHover(null)"
-          >
-            <circle class="cl-constellation__hit" :cx="point.x" :cy="point.y" :r="point.hitR" />
-            <circle
-              class="cl-constellation__node"
-              :cx="point.x"
-              :cy="point.y"
-              :r="point.r"
-              :fill="point.fill"
-              :stroke="point.stroke"
-              :stroke-width="point.strokeWidth"
-            />
-            <circle class="cl-constellation__ring" :cx="point.x" :cy="point.y" :r="point.r + 6" />
-          </g>
-        </svg>
+            <g
+              v-for="node in nodes"
+              :key="node.slug"
+              class="cl-constellation__point"
+              role="button"
+              tabindex="0"
+              :aria-label="node.label"
+              @click="emit('select', node.slug)"
+              @keydown="onPointKeydown($event, node.slug)"
+              @mouseenter="setHover(node.slug)"
+              @mouseleave="setHover(null)"
+              @focus="setHover(node.slug)"
+              @blur="setHover(null)"
+            >
+              <rect
+                class="cl-constellation__hit"
+                :x="node.x - HIT_SIZE / 2"
+                :y="node.y - HIT_SIZE / 2"
+                :width="HIT_SIZE"
+                :height="HIT_SIZE"
+              />
+              <circle
+                class="cl-constellation__node"
+                :cx="node.x"
+                :cy="node.y"
+                :r="node.r"
+                :fill="node.fill"
+                :fill-opacity="node.fillOpacity"
+                :stroke="node.stroke"
+                :stroke-width="node.strokeWidth"
+              />
+              <rect
+                class="cl-constellation__focus"
+                :x="node.x - FOCUS_SIZE / 2"
+                :y="node.y - FOCUS_SIZE / 2"
+                :width="FOCUS_SIZE"
+                :height="FOCUS_SIZE"
+              />
+            </g>
+          </svg>
 
-        <div v-if="hoveredPoint" class="cl-constellation__tip" :style="tipStyle" aria-hidden="true">
-          <strong class="cl-constellation__tip-title">{{ hoveredPoint.title }}</strong>
-          <span class="cl-constellation__tip-meta">{{ hoveredPoint.eraLabel }}</span>
-          <span class="cl-constellation__tip-meta">{{ hoveredPoint.statusLabel }}</span>
+          <div v-if="hoveredNode" class="cl-constellation__tip" :style="tipStyle" aria-hidden="true">
+            <strong class="cl-constellation__tip-title">{{ hoveredNode.title }}</strong>
+            <span class="cl-constellation__tip-meta">{{ hoveredNode.eraLabel }}</span>
+            <span class="cl-constellation__tip-meta">{{ hoveredNode.statusLabel }}</span>
+          </div>
         </div>
       </div>
 
-      <figcaption class="cl-constellation__caption">
-        点径＝素材丰富度，点形＝年代精度，灰带＝尚未采集的年代。点击或按 Enter 可选中一首歌。
-      </figcaption>
-
-      <!-- 图例与图同屏，避免读者在图与说明之间来回找 -->
+      <!-- 图例与图同屏，且与图一起待在这块夜面板里 -->
       <ul class="cl-constellation__legend" aria-label="星图图例">
-        <li class="cl-constellation__legend-item">
-          <span class="cl-constellation__legend-sizes" aria-hidden="true">
-            <span class="cl-constellation__legend-dot is-audible"></span>
-            <span class="cl-constellation__legend-dot is-scored"></span>
-            <span class="cl-constellation__legend-dot is-catalog"></span>
-          </span>
-          <span class="cl-constellation__legend-text">点径：可听 9px · 有词谱 7px · 仅目录 5px</span>
+        <li class="cl-constellation__legend-group">
+          <p class="cl-constellation__legend-title">可听性</p>
+          <p class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-solid" aria-hidden="true"></span>实心 = 唱例可听
+          </p>
+          <p class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-half" aria-hidden="true"></span>半实 = 有词谱
+          </p>
+          <p class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-open" aria-hidden="true"></span>空心 = 无可交给读者的音频
+          </p>
         </li>
-        <li class="cl-constellation__legend-item">
-          <span class="cl-constellation__legend-shapes" aria-hidden="true">
-            <span class="cl-constellation__legend-shape is-filled"></span>
-            <span class="cl-constellation__legend-shape is-hollow"></span>
-          </span>
-          <span class="cl-constellation__legend-text">点形：实心＝有精确年份 · 空心＝只有卷年代</span>
+        <li class="cl-constellation__legend-group">
+          <p class="cl-constellation__legend-title">内容完整度</p>
+          <p class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-large is-open" aria-hidden="true"></span>半径 6px = 有专属插画
+          </p>
+          <p class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-small is-open" aria-hidden="true"></span>半径 4px = 仅书目
+          </p>
         </li>
-        <li class="cl-constellation__legend-item">
-          <span class="cl-constellation__legend-band" aria-hidden="true"></span>
-          <span class="cl-constellation__legend-text">灰带：{{ GAP_START }}—{{ GAP_END }} 尚未采集</span>
-        </li>
-        <li class="cl-constellation__legend-item">
-          <span class="cl-constellation__legend-shapes" aria-hidden="true">
-            <span class="cl-constellation__legend-shape is-unknown"></span>
-          </span>
-          <span class="cl-constellation__legend-text">更小的点＝年代不详，落在最晚一个区间的末端</span>
-        </li>
-        <li v-if="specialtyLegend.length" class="cl-constellation__legend-item is-wide">
-          <span class="cl-constellation__legend-text">专题色：</span>
-          <span
-            v-for="specialty in specialtyLegend"
-            :key="specialty.id"
-            class="cl-constellation__legend-specialty"
-          >
+        <li class="cl-constellation__legend-group">
+          <p class="cl-constellation__legend-title">专题</p>
+          <p v-for="specialty in specialtyLegend" :key="specialty.id" class="cl-constellation__legend-item">
             <span
               class="cl-constellation__legend-swatch"
               :style="{ background: specialty.color }"
               aria-hidden="true"
-            ></span>
-            {{ specialty.name }}
-          </span>
+            ></span>{{ specialty.name }}
+          </p>
+        </li>
+        <li class="cl-constellation__legend-group">
+          <p class="cl-constellation__legend-title">年代</p>
+          <p v-for="segment in model.segments" :key="`${segment.id}-legend`" class="cl-constellation__legend-item">
+            <template v-if="segment.id === 'gap'">1949—1999 尚未采集（{{ segment.count }} 首）</template>
+            <template v-else>{{ segment.label }}（{{ segment.count }} 首）</template>
+          </p>
+          <p class="cl-constellation__legend-item is-note">纵向位置仅用于排布，不代表含义</p>
         </li>
       </ul>
-    </figure>
+    </div>
 
-    <p v-if="!points.length" class="cl-constellation__empty">星图还没有可落点的作品。目录登记完成的作品会按年代出现在这里。</p>
+    <!-- 窄屏不渲染星图，改分段列表 -->
+    <ul class="cl-constellation__segments">
+      <li v-for="segment in model.segments" :key="`${segment.id}-list`" class="cl-constellation__segment">
+        <h3 class="cl-constellation__segment-title">{{ segment.label }}</h3>
+        <p v-if="segment.note" class="cl-constellation__segment-note">{{ segment.note }}</p>
+        <ul class="cl-constellation__segment-list">
+          <li v-for="node in segment.nodes" :key="node.slug">
+            <button type="button" class="cl-constellation__segment-button" @click="emit('select', node.slug)">
+              {{ node.title }}
+              <small>{{ node.eraLabel }} · {{ node.statusLabel }}</small>
+            </button>
+          </li>
+        </ul>
+      </li>
+    </ul>
   </section>
 </template>
 
 <style scoped>
-/* 纸卡包住一块深色绘图区：暗色只落在这一块面板上，全站仍是明色纸本。 */
+/* 规范 v1.1：这是全站唯一暗面 —— 一块墨色面板钉在纸上，
+ * 不是星空背景、不是渐变深空、没有光晕、没有圆角。 */
 .cl-constellation { min-width: 0; }
-.cl-constellation__head { margin-bottom: 16px; }
-.cl-constellation__title { margin: 0 0 6px; font-family: var(--serif); font-size: clamp(24px, 3vw, 32px); font-weight: 900; }
-.cl-constellation__lead { margin: 0; max-width: 680px; color: var(--ink-soft); font-size: 15px; }
-
-.cl-constellation__figure {
-  margin: 0;
-  padding: 16px 16px 14px;
+.cl-constellation__panel {
+  padding: 20px;
   border: var(--line);
-  background: var(--paper-light);
-  box-shadow: 5px 5px 0 var(--ink); /* taste-skill-ignore: 沿用原型硬阴影卡片。 */
+  background: var(--night-bg);
+  box-shadow: var(--shadow); /* taste-skill-ignore: 与 .button / .cl-card 同一条硬投影语言。 */
 }
-.cl-constellation__plot { position: relative; background: var(--night-bg); }
+.cl-constellation__title { margin: 0 0 2px; color: var(--night-text); font-family: var(--serif); font-size: 24px; font-weight: 900; }
+.cl-constellation__caption { margin: 0 0 16px; color: var(--night-text-2); font-size: 13px; }
+
+.cl-constellation__scroll { overflow-x: auto; }
+.cl-constellation__plot { position: relative; }
 .cl-constellation__svg { display: block; width: 100%; height: auto; }
 
-.cl-constellation__gap { fill: rgba(232, 226, 210, .07); }
-.cl-constellation__gap-label {
-  fill: var(--night-text);
-  opacity: .55;
-  font-family: var(--sans);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: .1em;
-}
-.cl-constellation__axis { stroke: var(--night-line); stroke-width: 1.5; }
-.cl-constellation__tick { stroke: var(--night-line); stroke-width: 1.5; }
-.cl-constellation__tick-label {
-  fill: var(--night-text);
-  opacity: .7;
-  font-family: var(--sans);
-  font-size: 13px;
-  font-weight: 700;
-}
+.cl-constellation__zone { fill: transparent; }
+.cl-constellation__zone.is-early,
+.cl-constellation__zone.is-late { fill: var(--night-bg-2); }
+.cl-constellation__zone.is-gap { fill: var(--night-gap); }
+.cl-constellation__zone-label { fill: var(--night-text); font-family: var(--sans); font-size: 14px; font-weight: 800; }
+.cl-constellation__zone-note { fill: var(--night-text-2); font-family: var(--sans); font-size: 12px; }
 
-/* 命中区放大到 10px 以上，小点也能点得准；它不吃指针事件之外的视觉。 */
 .cl-constellation__hit { fill: transparent; }
 .cl-constellation__node { pointer-events: none; }
 .cl-constellation__point { cursor: pointer; }
-.cl-constellation__point:hover .cl-constellation__node { stroke: var(--night-text); }
-.cl-constellation__ring {
+.cl-constellation__focus {
   fill: none;
-  stroke: var(--night-accent);
-  stroke-width: 2.5;
+  stroke: var(--night-focus);
+  stroke-width: 2;
   opacity: 0;
   pointer-events: none;
 }
 .cl-constellation__point:focus-visible { outline: none; }
-.cl-constellation__point:focus-visible .cl-constellation__ring { opacity: 1; }
+.cl-constellation__point:focus-visible .cl-constellation__focus { opacity: 1; }
 
 .cl-constellation__tip {
   position: absolute;
@@ -457,53 +472,68 @@ function onPointKeydown(event: KeyboardEvent, slug: string): void {
 .cl-constellation__tip-title { font-family: var(--serif); font-size: 16px; font-weight: 900; line-height: 1.35; }
 .cl-constellation__tip-meta { font-size: 12px; font-weight: 800; color: var(--ink-soft); }
 
-.cl-constellation__caption { margin: 12px 0 0; font-size: 13px; color: var(--ink-soft); }
-
 .cl-constellation__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  margin: 12px 0 0;
-  padding: 12px 14px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px 22px;
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--night-line);
   list-style: none;
 }
-.cl-constellation__legend-item { display: flex; align-items: center; gap: 9px; font-size: 13px; }
-.cl-constellation__legend-item.is-wide { flex-basis: 100%; flex-wrap: wrap; }
-.cl-constellation__legend-text { font-weight: 800; color: var(--ink-soft); }
-.cl-constellation__legend-sizes { display: inline-flex; align-items: flex-end; gap: 5px; }
-.cl-constellation__legend-dot { display: inline-block; border-radius: 50%; background: var(--ink); }
-.cl-constellation__legend-dot.is-audible { width: 9px; height: 9px; }
-.cl-constellation__legend-dot.is-scored { width: 7px; height: 7px; }
-.cl-constellation__legend-dot.is-catalog { width: 5px; height: 5px; }
-.cl-constellation__legend-shapes { display: inline-flex; align-items: center; gap: 5px; }
-.cl-constellation__legend-shape { display: inline-block; width: 11px; height: 11px; border-radius: 50%; }
-.cl-constellation__legend-shape.is-filled { background: var(--ink); }
-.cl-constellation__legend-shape.is-hollow { border: 2px solid var(--ink); background: transparent; }
-.cl-constellation__legend-shape.is-unknown { width: 7px; height: 7px; border: 2px solid var(--ink); background: transparent; }
-.cl-constellation__legend-band {
-  display: inline-block;
-  width: 26px;
-  height: 13px;
-  border: 1px solid var(--ink);
-  background: repeating-linear-gradient(45deg, rgba(25, 25, 23, .18) 0 3px, transparent 3px 6px);
+.cl-constellation__legend-title { margin: 0 0 6px; color: var(--night-text-2); font-size: 13px; letter-spacing: .04em; }
+.cl-constellation__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 5px;
+  color: var(--night-text);
+  font-size: 14px;
 }
-.cl-constellation__legend-specialty { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; }
-.cl-constellation__legend-swatch { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--ink); }
+.cl-constellation__legend-item.is-note { color: var(--night-text-2); font-size: 13px; }
+.cl-constellation__legend-dot { display: inline-block; flex: 0 0 auto; border-radius: 50%; background: currentColor; }
+.cl-constellation__legend-dot.is-solid { width: 12px; height: 12px; background: var(--night-text); }
+.cl-constellation__legend-dot.is-half {
+  width: 12px;
+  height: 12px;
+  background: rgba(232, 226, 210, .45);
+  box-shadow: inset 0 0 0 2px var(--night-text);
+}
+.cl-constellation__legend-dot.is-open { background: none; box-shadow: inset 0 0 0 2px var(--night-text); }
+.cl-constellation__legend-dot.is-large { width: 12px; height: 12px; }
+.cl-constellation__legend-dot.is-small { width: 8px; height: 8px; }
+.cl-constellation__legend-swatch { display: inline-block; flex: 0 0 auto; width: 16px; height: 16px; }
 
-.cl-constellation__empty {
-  margin: 14px 0 0;
-  padding: 24px;
-  border: 2px dashed var(--ink);
+/* 窄屏改分段列表，不渲染星图 */
+.cl-constellation__segments { display: none; margin: 0; padding: 0; list-style: none; }
+.cl-constellation__segment { margin-bottom: 18px; }
+.cl-constellation__segment-title { margin: 0 0 2px; font-family: var(--serif); font-size: 19px; }
+.cl-constellation__segment-note { margin: 0 0 8px; color: var(--ink-soft); font-size: 13px; }
+.cl-constellation__segment-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cl-constellation__segment-button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 2px solid var(--ink);
   background: var(--paper-light);
-  font-size: 15px;
-  color: var(--ink-soft);
+  box-shadow: 3px 3px 0 var(--ink);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
 }
+.cl-constellation__segment-button small { color: var(--ink-soft); font-weight: 700; }
 
-@media (max-width: 640px) {
-  .cl-constellation__figure { padding: 12px 12px 12px; }
-  .cl-constellation__legend { gap: 8px 14px; padding: 10px 11px; }
-  .cl-constellation__legend-item { font-size: 12px; }
+@media (min-width: 768px) and (max-width: 1199px) {
+  .cl-constellation__plot { width: 1040px; }
+  .cl-constellation__svg { width: 1040px; }
+}
+@media (max-width: 767px) {
+  .cl-constellation__scroll { display: none; }
+  .cl-constellation__segments { display: block; }
+  .cl-constellation__panel { padding: 16px 14px; }
 }
 </style>
