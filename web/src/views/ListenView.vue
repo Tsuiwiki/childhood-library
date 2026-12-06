@@ -184,8 +184,9 @@ onMounted(() => syncFavorites())
     <div class="shell listen-shell">
       <div class="listen-stage">
         <figure class="listen-cover">
-          <div class="listen-disc" :class="{ 'is-spinning': isPlaying }" aria-label="当前歌曲唱片">
+          <div class="listen-disc" :class="{ 'is-playing': isPlaying }" aria-label="当前歌曲唱片">
             <div class="listen-disc__grooves" aria-hidden="true"></div>
+            <div class="listen-disc__shine" aria-hidden="true"></div>
             <div class="listen-disc__label">
               <img v-if="coverUrl" :src="coverUrl" :alt="currentSong?.coverAlt ?? `《${currentSong?.title}》封面`" width="800" height="600">
               <span v-else>{{ currentSong?.title?.slice(0, 1) ?? '♪' }}</span>
@@ -330,7 +331,8 @@ onMounted(() => syncFavorites())
 }
 .listen-shell { width: min(calc(100% - 48px), 1040px); }
 .listen-stage { display: grid; grid-template-columns: 335px minmax(0, 1fr); gap: 26px; align-items: start; }
-/* 一张圆唱片：外圈纹路随播放慢转，中心标签反向自转，封面始终正向可读。 */
+/* 一张圆唱片：整片（含中心封面）一直慢转；同心纹路是旋转对称的，靠一道
+   conic-gradient 反光扇区和跟着转的封面才看得出在转。 */
 .listen-cover { position: relative; margin: 0; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; }
 .listen-disc {
   position: relative;
@@ -343,28 +345,22 @@ onMounted(() => syncFavorites())
   display: grid;
   place-items: center;
   animation: disc-spin 18s linear infinite;
-  animation-play-state: paused;
 }
-.listen-disc.is-spinning { animation-play-state: running; }
 @keyframes disc-spin { to { transform: rotate(360deg); } }
 .listen-disc__grooves { position: absolute; inset: 7px; border-radius: 50%; background: repeating-radial-gradient(circle, rgba(255, 250, 240, .11) 0 1px, transparent 1px 7px); pointer-events: none; }
+.listen-disc__shine { position: absolute; inset: 7px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 250, 240, .22) 26deg, transparent 68deg, transparent 190deg, rgba(255, 250, 240, .12) 220deg, transparent 262deg); pointer-events: none; }
 .listen-disc__label {
   position: relative;
   width: 54%; aspect-ratio: 1; border-radius: 50%;
   border: 2px solid rgba(255, 250, 240, .9);
   background: var(--paper-light);
   overflow: hidden;
-  animation: disc-spin 18s linear infinite reverse;
-  animation-play-state: paused;
 }
-.listen-disc.is-spinning .listen-disc__label { animation-play-state: running; }
 .listen-disc__label img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .listen-disc__label span { display: flex; align-items: center; justify-content: center; height: 100%; font-family: var(--serif); font-size: 42px; }
 .listen-disc__hole { position: absolute; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper-light); }
 .listen-cover__hint { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; background: rgba(255, 250, 240, .92); text-align: center; font-size: 13px; font-weight: 900; }
-@media (prefers-reduced-motion: reduce) {
-  .listen-disc, .listen-disc__label { animation: none; }
-}
+@media (prefers-reduced-motion: reduce) { .listen-disc { animation: none; } }
 .listen-main { min-width: 0; padding-top: 4px; }
 .listen-head { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
 .listen-head__text { min-width: 0; }

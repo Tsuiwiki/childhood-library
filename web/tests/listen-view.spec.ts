@@ -61,6 +61,9 @@ describe('the listening page', () => {
     expect(view.find('.listen-cover img').exists()).toBe(true)
     expect(view.findAll('.listen-disc')).toHaveLength(1)
     expect(view.find('.listen-disc__label img').exists()).toBe(true)
+    // 唱片默认就转，不挂播放状态开关；反光扇区让旋转看得出来。
+    expect(view.find('.listen-disc__shine').exists()).toBe(true)
+    expect(view.find('.listen-disc').classes()).not.toContain('is-spinning')
     // 圆唱片只显示当前这一首，不做胶片格轮播。
     expect(view.find('.listen-reel__frame').exists()).toBe(false)
     // 封面插画是整块歌词区的背景，内容区铺满面板而不是缩成一个小滚动框。
