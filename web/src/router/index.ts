@@ -8,6 +8,7 @@ import {
 import { DOMAIN_NAMES } from '@/api/types'
 import HomeView from '@/views/HomeView.vue'
 import WorksView from '@/views/WorksView.vue'
+import ListenView from '@/views/ListenView.vue'
 import LibraryIndexView from '@/views/LibraryIndexView.vue'
 import MusicView from '@/views/MusicView.vue'
 import SongMapView from '@/views/SongMapView.vue'
@@ -30,6 +31,7 @@ const domainRoutes: RouteRecordRaw[] = DOMAIN_NAMES.filter((domain) => domain !=
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: HomeView },
   { path: '/works', name: 'works', component: WorksView },
+  { path: '/listen', name: 'listen', component: ListenView },
   { path: '/catalog', name: 'api-catalog', component: ApiCatalogView },
   { path: '/catalog/:id', name: 'api-catalog-detail', component: ApiCatalogView },
   { path: '/songs/:slug', name: 'song', component: SongView },
@@ -48,6 +50,7 @@ const routes: RouteRecordRaw[] = [
 const pageTitles: Record<string, string> = {
   home: '童年音乐馆',
   works: '听歌',
+  listen: '播放界面',
   library: '跨馆资料总览',
   music: '儿童音乐馆',
   'music-map': '歌曲星图',

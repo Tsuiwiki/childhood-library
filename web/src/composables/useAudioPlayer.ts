@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { AudioLoopMode, AudioPlayerTrack } from '@/components/ClAudioPlayer.vue'
 
 // Module-scoped state survives route-view unmounts; the only audio element lives in App.vue.
@@ -10,6 +10,15 @@ const playlistTracks = computed(() => playlist.value)
 const currentPlaylistIndex = computed(() => playlistIndex.value)
 const playlistPosition = computed(() => playlistIndex.value + 1)
 const playlistLength = computed(() => playlist.value.length)
+/**
+ * 全站唯一的 <audio> 元素。ClAudioPlayer 挂载时注册，其它页面只借它读数、
+ * 控制播放，绝不新建第二个音频元素，这样切页时正在放的歌不会断。
+ */
+const audioElement = shallowRef<HTMLAudioElement | null>(null)
+
+function attachAudioElement(element: HTMLAudioElement | null): void {
+  audioElement.value = element
+}
 
 function clearPlaylist(): void {
   playlist.value = []
@@ -83,6 +92,8 @@ export function useAudioPlayer() {
   }
 
   return {
+    audioElement,
+    attachAudioElement,
     selectedTrack,
     playlistTracks,
     currentPlaylistIndex,

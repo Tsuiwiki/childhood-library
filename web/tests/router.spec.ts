@@ -86,9 +86,9 @@ describe('router', () => {
   it('declares the frontend pages plus placeholder routes for unimplemented backend domains', () => {
     const router = createAppRouter(createMemoryHistory())
     const named = router.getRoutes().map((route) => route.name).filter(String)
-    // 13 个页面（含 /music/map 儿歌星图与 /favorites 我的收藏）+ 每个后端域各一条占位路由。
-    expect(named).toHaveLength(13 + DOMAIN_NAMES.length)
-    for (const name of ['works', 'library', 'music', 'music-catalog', 'music-map', 'specialty', 'story', 'poetry', 'song', 'favorites']) {
+    // 14 个页面（含 /music/map 儿歌星图、/favorites 我的收藏与 /listen 播放界面）+ 每个后端域各一条占位路由。
+    expect(named).toHaveLength(14 + DOMAIN_NAMES.length)
+    for (const name of ['works', 'listen', 'library', 'music', 'music-catalog', 'music-map', 'specialty', 'story', 'poetry', 'song', 'favorites']) {
       expect(named).toContain(name)
     }
     expect(named).not.toContain('music-sources')

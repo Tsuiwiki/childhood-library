@@ -96,6 +96,15 @@ const paletteItems = computed<PaletteItem[]>(() => [
     alwaysVisible: true,
   },
   {
+    id: 'dest-listen',
+    title: '播放界面',
+    subtitle: '正在听的歌、队列与歌词',
+    group: '去处',
+    to: '/listen',
+    keywords: ['播放', '听歌', '歌词', 'listen'],
+    alwaysVisible: true,
+  },
+  {
     id: 'dest-map',
     title: '儿歌星图',
     subtitle: '按年代排开的一张图',

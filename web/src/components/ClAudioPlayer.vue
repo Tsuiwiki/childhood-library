@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useAudioPlayer } from '@/composables/useAudioPlayer'
 
 export type AudioPlayerKind = 'local' | 'sample' | 'catalog'
 export type AudioLoopMode = 'list' | 'single' | 'sequence'
@@ -12,6 +13,8 @@ export interface AudioPlayerTrack {
   fileLabel: string
   kind: AudioPlayerKind
 }
+
+const { attachAudioElement: registerAudioElement } = useAudioPlayer()
 
 const props = withDefaults(defineProps<{
   track: AudioPlayerTrack | null
@@ -256,12 +259,14 @@ watch(() => props.track, (track) => {
 onMounted(() => {
   mounted = true
   syncVolume()
+  registerAudioElement(audioElement.value)
   if (props.track) void playAudio(props.track)
 })
 
 onBeforeUnmount(() => {
   mounted = false
   closeAudioPlayer(false)
+  registerAudioElement(null)
 })
 </script>
 
