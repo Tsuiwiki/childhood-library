@@ -37,6 +37,8 @@ describe('歌曲目录', () => {
     expect(publishedSongs.length).toBeLessThan(readerSongs.length)
     for (const song of publishedSongs) {
       expect(song.audible).toBe(true)
+      expect(song.cover).toBeTruthy()
+      expect(song.artist).toBeTruthy()
       expect(song.duration).toBeTruthy()
     }
   })
