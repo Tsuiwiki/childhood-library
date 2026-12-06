@@ -2,22 +2,27 @@
 import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
-import { catalogDocumentUrl, catalogLineUrl, catalogVolumeInfo } from '@/research/catalog'
-import { assetUrl, externalUrl, formatBytes, type ResearchVersion } from '@/research/samples'
+import { catalogVolumeInfo } from '@/research/catalog'
+import { assetUrl, externalUrl, type ResearchVersion } from '@/research/samples'
 import {
   playableSongs,
-  readableNote,
   songBySlug,
   songCredit,
   songEra,
   type SongKnowledge,
 } from '@/research/songKnowledge'
+import { readerEra } from './readerViewModel'
 
 const route = useRoute()
 const { playTrack, selectedTrack } = useAudioPlayer()
 
 const slug = computed(() => String(route.params.slug ?? ''))
-const song = computed<SongKnowledge | undefined>(() => songBySlug(slug.value))
+// 歌曲页也只发布能播放的作品。旧书目地址仍由数据层识别，但没有真实
+// 录音时走统一的「没找到」出口，不展示一张只有状态与空字段的详情页。
+const song = computed<SongKnowledge | undefined>(() => {
+  const match = songBySlug(slug.value)
+  return match?.versions.length ? match : undefined
+})
 
 const volumeLabels = computed(() =>
   (song.value?.catalogEntries ?? []).map((entry) => catalogVolumeInfo[entry.volume].label),
@@ -25,16 +30,12 @@ const volumeLabels = computed(() =>
 
 const eraLine = computed(() => {
   if (!song.value) return ''
-  const parts = [songEra(song.value)]
+  const parts = [readerEra(songEra(song.value))]
   if (song.value.eraRanges.length && !song.value.years.length) {
-    parts.push(`《中国儿童歌曲百年经典》${volumeLabels.value.join('、')}卷`)
+    parts.push(`《中国儿童歌曲百年经典》${volumeLabels.value.join('、')}`)
   }
   return parts.join(' · ')
 })
-
-const clueUrl = computed(() =>
-  song.value?.clue ? `${catalogDocumentUrl}#L${song.value.clue.sourceLine}` : '',
-)
 
 const creditLine = computed(() => {
   if (!song.value) return ''
@@ -46,18 +47,31 @@ const creditLine = computed(() => {
   return song.value.attribution || credits
 })
 
+const background = computed(() => song.value?.clue?.background ?? '')
+
 const hasOriginFacts = computed(() => {
   const current = song.value
   if (!current) return false
   return Boolean(
-    current.clue
+    current.clue?.credits
     || current.catalogEntries.length
     || current.regions.length
     || current.types.length,
   )
 })
+const hasOrigin = computed(() => Boolean(background.value || hasOriginFacts.value))
 
-const playable = computed(() => song.value?.versions.length !== 0)
+const playable = computed(() => Boolean(song.value?.versions.length))
+const sourceMeta = computed(() => {
+  const current = song.value
+  if (!current?.listening) return ''
+  return [current.durationLabel, current.listening.attribution].filter(Boolean).join(' · ')
+})
+const hasListeningSource = computed(() => {
+  const current = song.value
+  if (!current?.listening) return false
+  return Boolean(current.listening.sourceTitle || externalUrl(current.listening.sourcePage) || sourceMeta.value)
+})
 
 function listen(version: ResearchVersion): void {
   if (!song.value?.recording) return
@@ -66,8 +80,8 @@ function listen(version: ResearchVersion): void {
     id: sample.id,
     title: song.value.title,
     source: `/audio/${version.file}`,
-    kicker: `${version.kind} · ${version.attribution}`,
-    fileLabel: version.durationLabel || version.kind,
+    kicker: version.attribution || version.kind,
+    fileLabel: `${version.kind}${version.durationLabel ? ` · ${version.durationLabel}` : ''}`,
     kind: 'sample',
   })
 }
@@ -82,20 +96,20 @@ function printLyrics(): void {
 }
 
 watchEffect(() => {
-  if (song.value) document.title = `${song.value.title}｜童年书房`
+  if (song.value) document.title = `${song.value.title}｜童年音乐馆`
 })
 </script>
 
 <template>
   <div v-if="!song" class="shell song-missing">
     <h1>没找到这首歌</h1>
-    <p>这个地址对应的歌不在书房里。可以从下面几首开始，或者回到童谣目录自己找。</p>
+    <p>这个地址没有对应的可播放歌曲。可以从下面几首开始，或者回到完整目录自己找。</p>
     <div class="song-missing__list">
       <RouterLink v-for="item in playableSongs.slice(0, 6)" :key="item.slug" :to="`/songs/${item.slug}`">
         {{ item.title }}
       </RouterLink>
     </div>
-    <RouterLink class="button" to="/music/catalog">翻百年儿歌目录</RouterLink>
+    <RouterLink class="button" to="/music/catalog">翻完整歌曲目录</RouterLink>
   </div>
 
   <article v-else class="song-page">
@@ -108,9 +122,9 @@ watchEffect(() => {
         </figure>
         <div class="song-head__text">
           <h1>{{ song.title }}</h1>
-          <p class="song-head__era">{{ eraLine }}</p>
-          <p class="song-head__credit">{{ creditLine }}</p>
-          <ul class="song-tags">
+          <p v-if="eraLine" class="song-head__era">{{ eraLine }}</p>
+          <p v-if="creditLine" class="song-head__credit">{{ creditLine }}</p>
+          <ul v-if="song.regions.length || song.types.length || song.specialties.length" class="song-tags">
             <li v-for="region in song.regions" :key="region">{{ region }}</li>
             <li v-for="type in song.types" :key="type">{{ type }}</li>
             <li v-for="sp in song.specialties" :key="sp.id">
@@ -123,8 +137,7 @@ watchEffect(() => {
               type="button"
               class="button button-primary"
               @click="listen(song.versions[0])"
-            >▶ 播放 {{ song.durationLabel ?? '' }}</button>
-            <span v-else class="song-actions__pending">录音待补</span>
+            >▶ 播放{{ song.durationLabel ? ` · ${song.durationLabel}` : '' }}</button>
             <a v-if="song.score" class="button" href="#song-score">看曲谱</a>
             <button v-if="song.lyrics?.length" type="button" class="button" @click="printLyrics">打印歌词</button>
           </div>
@@ -137,10 +150,9 @@ watchEffect(() => {
           <article v-for="version in song.versions" :key="version.file" class="song-version">
             <div class="song-version__head">
               <h3>{{ version.versionLabel || version.kind }}</h3>
-              <span class="song-version__time">{{ version.durationLabel || '时长待核' }}</span>
+              <span v-if="version.durationLabel" class="song-version__time">{{ version.durationLabel }}</span>
             </div>
-            <p class="song-version__author">{{ version.author || version.attribution }}</p>
-            <p v-if="version.deliveryNote" class="song-version__note">{{ version.deliveryNote }}</p>
+            <p v-if="version.author || version.attribution" class="song-version__author">{{ version.author || version.attribution }}</p>
             <p v-if="version.versionNote" class="song-version__note">{{ version.versionNote }}</p>
             <div class="song-version__actions">
               <button
@@ -153,13 +165,9 @@ watchEffect(() => {
             </div>
           </article>
         </div>
-        <div v-else class="song-blank">
-          <p v-if="song.recording && !song.listening">这首歌目前只有程序合成的示范音，不是原曲唱例，因此不在这里展示。可以先看下面的歌词与曲谱，或从外部流传版本里找真实录音。</p>
-          <p v-else>这首歌还没有收录可以听的录音版本。{{ song.audioLinks.length ? `已登记 ${song.audioLinks.length} 条外部音源线索，可以先从这些线索听起来。` : '目前只有题名与年代记录。' }}</p>
-        </div>
       </section>
 
-      <section class="song-section" aria-labelledby="song-lyrics-title">
+      <section v-if="song.lyrics?.length" class="song-section" aria-labelledby="song-lyrics-title">
         <h2 id="song-lyrics-title">词</h2>
         <div v-if="song.lyrics?.length" class="song-lyrics">
           <h3>{{ song.lyricsTitle || '歌词' }}</h3>
@@ -167,9 +175,6 @@ watchEffect(() => {
             <p v-for="line in song.lyrics" :key="line">{{ line }}</p>
           </div>
           <p v-if="song.lyricsNote" class="song-lyrics__note">{{ song.lyricsNote }}</p>
-        </div>
-        <div v-else class="song-blank">
-          <p>歌词还没有逐字录进来。这首歌目前只登记了题名、年代和出处。</p>
         </div>
       </section>
 
@@ -196,60 +201,33 @@ watchEffect(() => {
         </div>
       </section>
 
-      <section class="song-section" aria-labelledby="song-origin-title">
+      <section v-if="hasOrigin" class="song-section" aria-labelledby="song-origin-title">
         <h2 id="song-origin-title">来历</h2>
         <div class="song-origin">
-          <p v-if="song.clue" class="song-origin__lead">{{ song.clue.background }}</p>
-          <p v-else-if="song.notes.length" class="song-origin__lead">{{ readableNote(song.notes[0]) }}</p>
-          <p v-else class="song-origin__lead song-origin__lead--blank">这段来历还没查清。目前只确认它出现在《中国儿童歌曲百年经典》的目录里。</p>
-
+          <p v-if="background" class="song-origin__lead">{{ background }}</p>
           <dl v-if="hasOriginFacts" class="song-origin__facts">
             <div v-if="song.clue?.credits"><dt>词曲</dt><dd>{{ song.clue.credits }}</dd></div>
-            <div v-if="clueUrl"><dt>公开资料</dt><dd><a :href="clueUrl" target="_blank" rel="noopener noreferrer">500 首研究目录 · 第 6 节 L{{ song.clue?.sourceLine }} ↗</a></dd></div>
-            <div v-if="song.catalogEntries.length"><dt>公开目录</dt><dd>{{ song.catalogEntries.map((e) => `${catalogVolumeInfo[e.volume].label}（${e.era}）· ${e.id}`).join('；') }}</dd></div>
-            <div v-if="song.catalogEntries.length"><dt>原文出处</dt><dd><a :href="catalogLineUrl(song.catalogEntries[0])" target="_blank" rel="noopener noreferrer">{{ catalogLineUrl(song.catalogEntries[0]) }} ↗</a></dd></div>
+            <div v-if="song.catalogEntries.length"><dt>收录于</dt><dd>《中国儿童歌曲百年经典》{{ volumeLabels.join('、') }}</dd></div>
             <div v-if="song.regions.length"><dt>流传地区</dt><dd>{{ song.regions.join('、') }}</dd></div>
-            <div v-if="song.types.length"><dt>玩法类型</dt><dd>{{ song.types.join('、') }}</dd></div>
+            <div v-if="song.types.length"><dt>歌曲类型</dt><dd>{{ song.types.join('、') }}</dd></div>
           </dl>
-
-          <div v-if="song.audioLinks.length" class="song-origin__block">
-            <h4>外部流传版本</h4>
-            <ul>
-              <li v-for="link in song.audioLinks" :key="link.id">
-                <a :href="link.url" target="_blank" rel="noopener noreferrer">{{ link.version }} · {{ link.platform }} ↗</a>
-                <span v-if="link.note">{{ link.note }}</span>
-              </li>
-            </ul>
-          </div>
-
-          <div v-if="song.documents.length" class="song-origin__block">
-            <h4>逐曲研究文档</h4>
-            <ul>
-              <li v-for="doc in song.documents" :key="doc.id">
-                <a :href="`https://github.com/Tsuiwiki/childhood-library/blob/main/${doc.path}`" target="_blank" rel="noopener noreferrer">{{ doc.title }} ↗</a>
-                <span>{{ doc.description }}</span>
-              </li>
-            </ul>
-          </div>
         </div>
       </section>
 
-      <details class="song-sources">
-        <summary>资料来源与权利说明</summary>
-        <dl v-if="song.listening">
-          <dt>来源名称</dt><dd>{{ song.listening.sourceTitle || '待补' }}</dd>
-          <dt>许可状态</dt><dd>{{ song.listening.license || '待补' }}</dd>
-          <dt>采集日期</dt><dd>{{ song.listening.retrievedOn || '待补' }}</dd>
-          <dt>原始格式</dt><dd>{{ song.listening.downloadedFormat || '按现有音频文件记录' }}</dd>
-          <dt>音频文件</dt><dd>{{ song.listening.file }} · {{ formatBytes(song.listening.bytes) }}</dd>
-          <dt>SHA-256</dt><dd class="song-sources__hash">{{ song.listening.sha256 || '待补' }}</dd>
-          <dt>研究边界</dt><dd>研究收录不等于公开播放、下载或分发授权；公开发布前仍须逐条复核。</dd>
-        </dl>
-        <dl v-else>
-          <dt>来源名称</dt><dd>{{ song.notes[0] || '待补' }}</dd>
-          <dt>研究边界</dt><dd>研究收录不等于公开播放、下载或分发授权；公开发布前仍须逐条复核。</dd>
-        </dl>
-      </details>
+      <!-- 只保留读者能理解的录音出处、演唱者与时长；校验字段留在数据层。 -->
+      <section v-if="hasListeningSource && song.listening" class="song-sources">
+        <h3>录音来自</h3>
+        <p v-if="song.listening.sourceTitle || externalUrl(song.listening.sourcePage)" class="song-sources__origin">
+          <span v-if="song.listening.sourceTitle">{{ song.listening.sourceTitle }}</span>
+          <a
+            v-if="externalUrl(song.listening.sourcePage)"
+            :href="externalUrl(song.listening.sourcePage)!"
+            target="_blank"
+            rel="noopener noreferrer"
+          >看原文 ↗</a>
+        </p>
+        <p v-if="sourceMeta" class="song-sources__meta">{{ sourceMeta }}</p>
+      </section>
     </div>
   </article>
 </template>
@@ -269,7 +247,6 @@ watchEffect(() => {
 .song-tags a { text-decoration: none; }
 .song-tags a:hover { text-decoration: underline; }
 .song-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.song-actions__pending { padding: 8px 14px; border: 2px dashed var(--ink); font-size: 13px; font-weight: 800; color: var(--ink-soft); }
 .song-section { padding-block: 26px; border-bottom: var(--line); }
 .song-section > h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 13px; font-weight: 900; letter-spacing: .22em; color: var(--ink-soft); }
 .song-versions { display: grid; gap: 14px; }
@@ -287,8 +264,6 @@ watchEffect(() => {
 .song-lyrics__lines { display: grid; gap: 6px; }
 .song-lyrics__lines p { margin: 0; font-family: var(--serif); font-size: 19px; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
 .song-lyrics__note { margin: 16px 0 0; padding-top: 12px; border-top: 2px dashed var(--ink); font-size: 13px; color: var(--ink-soft); line-height: 1.65; }
-.song-blank { padding: 16px 18px; border: 2px dashed var(--ink); }
-.song-blank p { margin: 0; font-size: 14px; line-height: 1.75; color: var(--ink-soft); }
 .song-score__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; margin-bottom: 8px; }
 .song-score__head h3 { margin: 0; font-family: var(--serif); font-size: 20px; font-weight: 900; }
 .song-score__links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; font-weight: 900; }
@@ -297,24 +272,16 @@ watchEffect(() => {
 .song-score__scroll img { display: block; width: 100%; min-width: 900px; height: auto; }
 .song-score__refs { margin: 12px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.7; }
 .song-origin__lead { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; font-weight: 700; line-height: 1.75; }
-.song-origin__lead--blank { color: var(--ink-soft); font-weight: 500; }
 .song-origin__facts { display: grid; gap: 0; margin: 0 0 18px; border: 2px solid var(--ink); background: var(--paper-light); }
 .song-origin__facts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 9px 14px; }
 .song-origin__facts div + div { border-top: 2px dashed var(--ink); }
 .song-origin__facts dt { font-size: 13px; font-weight: 900; }
 .song-origin__facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-.song-origin__block { margin-top: 16px; }
-.song-origin__block h4 { margin: 0 0 8px; font-size: 14px; font-weight: 900; }
-.song-origin__block ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.song-origin__block li { font-size: 14px; line-height: 1.65; }
-.song-origin__block a { font-weight: 900; text-underline-offset: 4px; }
-.song-origin__block span { display: block; color: var(--ink-soft); font-size: 13px; }
 .song-sources { margin-top: 26px; padding: 14px 18px; border: 2px dashed var(--ink); }
-.song-sources summary { font-size: 13px; font-weight: 900; cursor: pointer; }
-.song-sources dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 16px; margin: 14px 0 0; }
-.song-sources dt { font-size: 13px; font-weight: 900; }
-.song-sources dd { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink-soft); overflow-wrap: anywhere; }
-.song-sources__hash { font-family: ui-monospace, monospace; }
+.song-sources h3 { margin: 0 0 6px; font-size: 13px; font-weight: 900; letter-spacing: .16em; color: var(--ink-soft); }
+.song-sources__origin { margin: 0 0 4px; font-size: 14px; font-weight: 800; }
+.song-sources__origin a { text-underline-offset: 4px; }
+.song-sources__meta { margin: 0; font-size: 13px; color: var(--ink-soft); }
 .song-missing { padding-block: 60px; width: min(calc(100% - 48px), 1080px); }
 .song-missing h1 { margin: 0 0 10px; font-family: var(--serif); font-size: 34px; font-weight: 900; }
 .song-missing p { margin: 0 0 18px; font-size: 15px; line-height: 1.8; }
@@ -325,8 +292,8 @@ watchEffect(() => {
   .song-page > .shell, .song-missing { width: min(calc(100% - 32px), 1080px); }
   .song-head { grid-template-columns: 1fr; gap: 16px; }
   .song-cover { max-width: 280px; }
-  .song-origin__facts div, .song-sources dl { grid-template-columns: 1fr; gap: 3px; }
-  .song-origin__facts dd, .song-sources dd { margin-bottom: 8px; }
+  .song-origin__facts div { grid-template-columns: 1fr; gap: 3px; }
+  .song-origin__facts dd { margin-bottom: 8px; }
   .song-lyrics { padding: 16px; }
   .song-lyrics__lines p { font-size: 17px; }
 }

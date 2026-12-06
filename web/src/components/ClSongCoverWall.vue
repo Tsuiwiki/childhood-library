@@ -7,6 +7,14 @@ export type CoverWallStatus = 'audible' | 'scored' | 'catalog'
 export interface CoverWallSong {
   slug: string
   title: string
+  /**
+   * 封面图的编号（策展 id，如 `CN-C01`）。
+   *
+   * 封面文件按策展 id 命名，而歌的站内地址可能用的是目录号（`V1-138`）——
+   * 两者不是一回事。构图簇打散按**封面编号**排，所以这里单独给一栏；
+   * 不给就退回用 `slug`。
+   */
+  coverId?: string
   /** 形如 'song-assets/CN-C01-cover.svg' 的站点根相对路径 */
   cover?: string
   coverAlt?: string
@@ -22,8 +30,11 @@ export interface CoverWallSong {
 const props = withDefaults(defineProps<{
   songs: CoverWallSong[]
   columns?: number
+  /** 发布页只讲作品，不汇总词谱与采集进度。 */
+  publishedOnly?: boolean
 }>(), {
   columns: 4,
+  publishedOnly: false,
 })
 
 /**
@@ -73,13 +84,14 @@ const summary = computed(() => {
  * 用户往下滑两屏就会发现「这张我见过」。这里按 `interleaveByCoverCluster`
  * 重排：任意相邻两张必来自不同构图簇，同一构图簇的两次出现间隔 ≥ 8 张。
  *
- * 封面 id 就是歌的 slug（封面文件叫 `<slug>-cover.svg`），所以直接传 slug。
+ * 封面 id 与站内 slug 可能不同：前者是策展 id，后者可能是目录号。
+ * 调用方传 `coverId` 时按封面编号打散；未传时才退回 slug。
  */
 const orderedSongs = computed<CoverWallSong[]>(() => {
-  const order = interleaveByCoverCluster(props.songs.map((song) => song.slug))
-  const bySlug = new Map(props.songs.map((song) => [song.slug, song]))
+  const order = interleaveByCoverCluster(props.songs.map((song) => song.coverId ?? song.slug))
+  const byCoverId = new Map(props.songs.map((song) => [song.coverId ?? song.slug, song]))
   return order
-    .map((slug) => bySlug.get(slug))
+    .map((coverId) => byCoverId.get(coverId))
     .filter((song): song is CoverWallSong => Boolean(song))
 })
 
@@ -98,14 +110,18 @@ function hint(song: CoverWallSong): string | undefined {
     <header class="cl-cover-wall__head">
       <h2 class="cl-cover-wall__title">儿歌封面墙</h2>
       <p class="cl-cover-wall__lead">
-        按登记顺序排开的封面。点标与星图用同一套形状区分素材状态：实心＝可听，半实＝有词谱，空心＝待采集。
+        {{ publishedOnly
+          ? '每一张封面都对应一首现在能播放的歌，点歌名打开歌曲页。'
+          : '按登记顺序排开的封面。点标与星图用同一套形状区分素材状态：实心＝可听，半实＝有词谱，空心＝待采集。' }}
       </p>
       <p class="cl-cover-wall__summary" role="status" aria-live="polite">
         <span class="cl-cover-wall__count">共 {{ summary.total }} 首</span>
-        <span class="cl-cover-wall__stat">可听 {{ summary.counts.audible }} 首</span>
-        <span class="cl-cover-wall__stat">有词谱 {{ summary.counts.scored }} 首</span>
-        <span class="cl-cover-wall__stat">待采集 {{ summary.counts.catalog }} 首</span>
-        <span v-if="summary.missingCover" class="cl-cover-wall__pending-count">封面待采集 {{ summary.missingCover }} 首</span>
+        <template v-if="!publishedOnly">
+          <span class="cl-cover-wall__stat">可听 {{ summary.counts.audible }} 首</span>
+          <span class="cl-cover-wall__stat">有词谱 {{ summary.counts.scored }} 首</span>
+          <span class="cl-cover-wall__stat">待采集 {{ summary.counts.catalog }} 首</span>
+          <span v-if="summary.missingCover" class="cl-cover-wall__pending-count">封面待采集 {{ summary.missingCover }} 首</span>
+        </template>
       </p>
     </header>
 

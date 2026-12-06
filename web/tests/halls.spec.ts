@@ -5,9 +5,10 @@ import App from '../src/App.vue'
 import MusicView from '../src/views/MusicView.vue'
 import ResearchHallView from '../src/views/ResearchHallView.vue'
 import SpecialtyView from '../src/views/SpecialtyView.vue'
-import WorksView from '../src/views/WorksView.vue'
+import SongView from '../src/views/SongView.vue'
 import { createAppRouter } from '../src/router'
 import { hallGroups, hallRecords, hallStats } from '../src/research/library'
+import { publishedSongs } from '../src/research/readerSongs'
 import { specialtyCount, specialtyDefinitions, specialtyRecordingCount, specialtyWorks } from '../src/research/specialties'
 
 async function routerAt(path: string) {
@@ -54,49 +55,66 @@ describe('museum research data', () => {
 })
 
 describe('MusicView and specialties', () => {
-  it('renders the eight topics, three pillars and research boundary', async () => {
+  const expectedThemes = specialtyDefinitions
+    .map((theme) => ({
+      ...theme,
+      songs: publishedSongs.filter((song) => song.specialtyGroups.includes(theme.id)),
+    }))
+    .filter((theme) => theme.songs.length > 0)
+
+  it('renders only non-empty topics and the 26 playable songs without research blocks', async () => {
     const router = await routerAt('/music')
     const wrapper = mount(MusicView, { global: { plugins: [router] } })
 
-    expect(wrapper.find('h1').text()).toContain('以中国经典为根')
-    expect(wrapper.findAll('.spec-card')).toHaveLength(8)
-    expect(wrapper.find('.spec-card').attributes('href')).toBe('/music/specialties/childhood')
-    expect(wrapper.findAll('.spec-audio-link')).toHaveLength(5)
-    expect(wrapper.find('.spec-audio-link').attributes('href')).toBe('/works?topic=childhood')
-    expect(wrapper.find('.spec-audio-link').text()).toContain('已有录音 24 首')
-    expect(wrapper.findAll('.spec-audio-empty')).toHaveLength(3)
-    expect(wrapper.findAll('.pillar-card')).toHaveLength(3)
-    expect(wrapper.text()).toContain('105 条已登记')
-    expect(wrapper.text()).toContain('58 条研究记录')
-    expect(wrapper.text()).toContain('25 首收录了可以听的真实录音')
-    expect(wrapper.find('.lib-music').attributes('aria-current')).toBe('page')
+    expect(wrapper.find('h1').text()).toContain('按主题')
+    expect(wrapper.findAll('.theme-card')).toHaveLength(expectedThemes.length)
+    expect(expectedThemes.length).toBeGreaterThan(0)
+    expect(expectedThemes.length).toBeLessThan(specialtyDefinitions.length)
+    expect(wrapper.find('.theme-card').attributes('href')).toBe('#theme-childhood')
+    expect(wrapper.findAll('.theme-block')).toHaveLength(expectedThemes.length)
+    expect(wrapper.findAll('.cl-song-row')).toHaveLength(
+      expectedThemes.reduce((total, theme) => total + theme.songs.length, 0),
+    )
+    expect(wrapper.findAll('.cl-cover-wall__item')).toHaveLength(
+      publishedSongs.filter((song) => Boolean(song.cover)).length,
+    )
+    expect(wrapper.find('.pillar-card').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('待授权')
+    expect(wrapper.text()).not.toContain('待采集')
+    expect(wrapper.text()).not.toContain('音源线索')
+    expect(wrapper.findAll('a').map((link) => link.attributes('href'))).not.toContain('/music/sources')
   })
 
-  it('renders 35 childhood candidates and opens a research recording through the works route', async () => {
+  it('renders only playable childhood songs with direct song and play actions', async () => {
     const router = await routerAt('/music/specialties/childhood')
     const wrapper = mount(SpecialtyView, { global: { plugins: [router] } })
+    const childhood = expectedThemes.find((theme) => theme.id === 'childhood')!
 
     expect(wrapper.find('h1').text()).toBe('童年的歌')
-    expect(wrapper.findAll('.work-card')).toHaveLength(35)
-    const first = wrapper.find('.work-card')
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(childhood.songs.length)
+    const first = wrapper.find('[data-work="CN-C01"]')
     expect(first.text()).toContain('让我们荡起双桨')
-    expect(first.attributes('href')).toBe('/works?work=CN-C01')
-    expect(wrapper.text()).toContain('查看研究录音')
-    expect(wrapper.find('.hero-actions a').text()).toContain('只看本专题已有录音 24 首')
+    expect(first.find('.cl-song-card__cover').attributes('href')).toBe('/songs/CN-C01')
+    expect(first.find('[data-play="CN-C01"]').exists()).toBe(true)
+    expect(wrapper.find('.hero-actions a').text()).toContain(`连续听这个主题 ${childhood.songs.length} 首`)
     expect(wrapper.find('.hero-actions a').attributes('href')).toBe('/works?topic=childhood')
-    expect(wrapper.findAll('.lib-peer-list a')).toHaveLength(8)
+    expect(wrapper.findAll('.lib-peer-list a')).toHaveLength(expectedThemes.length)
+    expect(wrapper.text()).not.toContain('候选')
+    expect(wrapper.text()).not.toContain('待核验')
+    expect(wrapper.text()).not.toContain('研究录音')
   })
 
-  it('shows the original-topic empty state and handles an unknown topic honestly', async () => {
+  it('gives an empty topic a reader-facing exit and handles an unknown topic', async () => {
     const originalRouter = await routerAt('/music/specialties/original')
     const original = mount(SpecialtyView, { global: { plugins: [originalRouter] } })
-    expect(original.findAll('.work-card')).toHaveLength(0)
-    expect(original.find('.empty').text()).toContain('当前暂无已登记曲目')
-    expect(original.text()).toContain('可追溯授权')
+    expect(original.findAll('.cl-song-card')).toHaveLength(0)
+    expect(original.find('.empty').text()).toContain('这个主题还没有能听的歌')
+    expect(original.find('.empty a').attributes('href')).toBe('/music/catalog')
+    expect(original.text()).not.toContain('可追溯授权')
 
     const missingRouter = await routerAt('/music/specialties/not-real')
     const missing = mount(SpecialtyView, { global: { plugins: [missingRouter] } })
-    expect(missing.find('h1').text()).toBe('没有找到这个音乐专题')
+    expect(missing.find('h1').text()).toBe('没有找到这个音乐主题')
     expect(missing.find('.works-grid').exists()).toBe(false)
   })
 })
@@ -168,14 +186,14 @@ describe('museum navigation and recording deep links', () => {
     expect(wrapper.find('.site-footer').exists()).toBe(false)
   })
 
-  it('opens the requested recording detail when arriving from a specialty card', async () => {
-    window.history.replaceState({}, '', '/works?work=CN-C02')
-    const wrapper = mount(WorksView, { attachTo: document.body, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+  it('opens a published song directly through its song-page deep link', async () => {
+    const router = await routerAt('/songs/CN-C02')
+    const wrapper = mount(SongView, { global: { plugins: [router] } })
     await flushPromises()
 
-    expect(wrapper.find('dialog').exists()).toBe(true)
-    expect(wrapper.find('#dialog-title').text()).toBe('我们的田野')
-    expect(wrapper.text()).toContain('CN-C02')
+    expect(wrapper.find('h1').text()).toBe('我们的田野')
+    expect(wrapper.findAll('.song-version')).toHaveLength(2)
+    expect(wrapper.find('dialog').exists()).toBe(false)
     wrapper.unmount()
   })
 })

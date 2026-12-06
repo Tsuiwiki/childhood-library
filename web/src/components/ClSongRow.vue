@@ -2,12 +2,12 @@
 /**
  * 一首儿歌，一行。
  *
- * 这一行的排布方式借自「词光 Word Atlas」的图鉴页：那���把一个词条压成
+ * 这一行的排布方式借自「词光 Word Atlas」的图鉴页：那样把一个词条压成
  * 一行 —— 编号、词形、级别、释义，靠留白和细分隔线组织，而不是靠卡片边框
  * 和色块标签。儿歌这边对应的是：序号、歌名、一句词、年代、能不能听。
  *
  * 为什么是行而不是卡：一屏要能翻很多首歌。卡片会把每首歌占成一大块，
- * 读���像看图片墙；行才像翻歌单。
+ * 读起来像看图片墙；行才像翻歌单。
  */
 export interface SongRowItem {
   /** 稳定的站内标识，用于 key 与链接 */
@@ -85,15 +85,18 @@ withDefaults(
   align-items: baseline;
   gap: 18px;
   padding: 16px 4px 15px;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-bottom: var(--rule-hair);
 }
 
-.cl-song-row:first-child { border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+/* 行间用发丝线，不用 3px 墨线 —— 几百行用墨线会变成一堵墙。 */
+.cl-song-row:first-child { border-top: var(--rule-hair); }
 
-/* 悬停时整行轻轻浮起来一点点。不做位移 —— 位移会让相邻行抖动。 */
-.cl-song-row:hover { background: color-mix(in srgb, var(--yellow) 12%, transparent); }
+/* 悬停时整行轻轻浮起来一点点。不做位移 —— 位移会让相邻行抖动。
+   底色用中性暖灰（--row-hover），**不带黄**：黄是稀缺信号，
+   撒在每一行上稀缺感立刻归零（视觉规范 v2.0 §01.2）。 */
+.cl-song-row:hover { background: var(--row-hover); }
 
-.cl-song-row.is-playing { background: color-mix(in srgb, var(--yellow) 22%, transparent); }
+.cl-song-row.is-playing { background: var(--row-active); }
 
 .cl-song-row__no {
   font-family: var(--sans);
@@ -119,8 +122,8 @@ withDefaults(
 .cl-song-row__title a:hover { text-decoration: underline; text-underline-offset: 4px; }
 /* 键盘焦点要有明确的位置，不能只靠背景色 */
 .cl-song-row__title a:focus-visible {
-  outline: 3px solid var(--blue);
-  outline-offset: 3px;
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .cl-song-row__lyric {
@@ -128,7 +131,7 @@ withDefaults(
   font-family: var(--serif);
   font-size: 14px;
   line-height: 1.6;
-  color: var(--ink-soft);
+  color: var(--quote);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -170,7 +173,7 @@ withDefaults(
 }
 
 .cl-song-row__play:hover { background: var(--yellow); }
-.cl-song-row__play:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.cl-song-row__play:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .cl-song-row__play[aria-pressed='true'] { background: var(--accent-green-fill); color: var(--paper-light); }
 
 /* 「暂无录音」是诚实告知，不是错误提示 —— 语气要轻 */

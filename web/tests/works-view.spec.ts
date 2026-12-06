@@ -17,56 +17,54 @@ describe('WorksView audio integration', () => {
     document.body.innerHTML = ''
   })
 
-  it('renders the first nine research recordings with detail and play buttons', () => {
+  it('renders the first nine published songs with song links and play buttons', () => {
     const wrapper = mountWorks()
 
-    expect(wrapper.findAll('.work-card')).toHaveLength(9)
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(9)
     expect(wrapper.findAll('[data-audio-play]')).toHaveLength(9)
-    expect(wrapper.findAll('[data-work-detail]')).toHaveLength(9)
-    expect(wrapper.find('h1').text()).toBe('曲目列表')
-    expect(wrapper.text()).toContain('26 条真实录音记录')
-    expect(wrapper.text()).toContain('不是已发布曲库')
+    expect(wrapper.find('[data-work="CN-C01"] .cl-song-card__cover').exists()).toBe(true)
+    expect(wrapper.find('[data-work-detail]').exists()).toBe(false)
+    expect(wrapper.find('dialog').exists()).toBe(false)
+    expect(wrapper.find('h1').text()).toBe('现在能听的歌')
+    expect(wrapper.text()).toContain('这 26 首现在就能听')
+    expect(wrapper.text()).not.toContain('不是已发布曲库')
     expect(wrapper.find('[data-work-id="CN-C01"]').exists()).toBe(true)
     expect(wrapper.find('[data-work-id="CN-C10"]').exists()).toBe(false)
     expect(wrapper.find('.audio-player').attributes('hidden')).not.toBeUndefined()
-    // The research record still holds every entry; the list only shows the
-    // ones a reader can actually hear.
+    // The research record still holds every entry; the reader page publishes
+    // only the 26 songs with a real, playable recording.
     expect(sampleRecords).toHaveLength(58)
   })
 
-  it('keeps program synthesised demonstration clips out of the reader facing list', async () => {
+  it('keeps program synthesised demonstration clips out of the published list', async () => {
     const wrapper = mountWorks()
 
-    // CN-C25 is filed as "open" but its audio was made by the local
-    // synthesiser, so the label alone cannot be trusted to filter it.
     for (const id of ['CN-C22', 'CN-C25', 'CN-C29', 'CN-T01', 'CN-T05', 'CN-T20']) {
       await wrapper.find('input[type="search"]').setValue(id)
-      expect(wrapper.find(`.no-results`).exists()).toBe(true)
+      expect(wrapper.find('.no-results').exists()).toBe(true)
       expect(wrapper.find(`[data-work-id="${id}"]`).exists()).toBe(false)
     }
 
     await wrapper.find('input[type="search"]').setValue('')
-    expect(wrapper.find('.results-status').text()).toContain('找到 26 条')
+    expect(wrapper.find('.results-status').text()).toContain('找到 26 首')
   })
 
-  it('uses the same content-card language as the homepage without stamped rights badges', () => {
+  it('uses the shared song card without rights or collection status badges', () => {
     const wrapper = mountWorks()
-    const card = wrapper.find('.work-card')
+    const card = wrapper.find('.cl-song-card')
 
-    expect(card.find('.work-cover img').exists()).toBe(true)
-    expect(card.find('.work-body h2').text()).toBe('让我们荡起双桨')
-    expect(card.find('.work-credit').text()).toContain('中央人民')
-    expect(card.find('.play-button').text()).toContain('试听')
-    expect(card.find('.detail-link').text()).toContain('看详情')
-    expect(wrapper.findAll('.status-badge')).toHaveLength(0)
-    expect(wrapper.findAll('.id-tag')).toHaveLength(0)
-    expect(wrapper.findAll('.card-meta')).toHaveLength(0)
-    // Rights detail is still reachable, just not stamped on every card.
-    expect(wrapper.find('.rights-note').exists()).toBe(true)
-    expect(wrapper.text()).toContain('不是已发布曲库')
+    expect(card.find('.cl-song-card__cover img').exists()).toBe(true)
+    expect(card.find('.cl-song-card__title').text()).toBe('让我们荡起双桨')
+    expect(card.find('.cl-song-card__meta').text()).toContain('中央人民')
+    expect(card.find('.cl-song-card__play').text()).toContain('试听')
+    expect(card.find('.cl-song-card__title a').exists()).toBe(true)
+    expect(card.find('[data-favorite="CN-C01"]').exists()).toBe(true)
+    expect(wrapper.find('.rights-note').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('权利待核验')
+    expect(wrapper.text()).not.toContain('采集日期')
   })
 
-  it('plays the selected card, switches recordings and closes back to the list', async () => {
+  it('plays the selected card, switches songs and closes back to the list', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
     const wrapper = mountWorks(true)
     const firstButton = wrapper.find('[data-work-id="CN-C01"]')
@@ -76,7 +74,8 @@ describe('WorksView audio integration', () => {
 
     expect(wrapper.find('.audio-player').attributes('hidden')).toBeUndefined()
     expect(wrapper.find('.player-title').text()).toBe('让我们荡起双桨')
-    expect(wrapper.find('.player-kicker').text()).toContain('内部经典录音 · 权利待核验')
+    expect(wrapper.find('.player-kicker').text()).toContain('中央人民广播电台少年广播合唱团')
+    expect(wrapper.find('.player-kicker').text()).not.toContain('权利待核验')
     expect(wrapper.find('.player-file').text()).toContain('经典童声合唱（完整歌曲）')
     expect(wrapper.find('audio').attributes('src')).toBe('/audio/CN-C01-original.mp3')
     expect(play).toHaveBeenCalledTimes(1)
@@ -97,10 +96,10 @@ describe('WorksView audio integration', () => {
   })
 
   it.each([
-    ['CN-C08', '内部经典录音 · 权利待核验', '/audio/CN-C08-cctv-hsl.m4a'],
-    ['EN-T01', 'CC BY-SA 3.0', '/audio/EN-T01.mp3'],
-    ['EN-T03', 'CC BY 3.0', '/audio/EN-T03.mp3'],
-  ])('plays the right recording and keeps its rights label in the player for %s', async (id, label, source) => {
+    ['CN-C08', '张楚怡', '/audio/CN-C08-cctv-hsl.m4a'],
+    ['EN-T01', 'CommandSpry / Wikimedia Commons', '/audio/EN-T01.mp3'],
+    ['EN-T03', 'tnickles / Freesound', '/audio/EN-T03.mp3'],
+  ])('plays the right recording and shows its reader-facing credit for %s', async (id, label, source) => {
     const wrapper = mountWorks()
     await wrapper.find('input[type="search"]').setValue(id)
     const button = wrapper.find(`[data-work-id="${id}"]`)
@@ -110,47 +109,41 @@ describe('WorksView audio integration', () => {
     await flushPromises()
 
     expect(wrapper.find('.player-kicker').text()).toContain(label)
+    expect(wrapper.find('.player-kicker').text()).not.toContain('待核验')
     expect(wrapper.find('audio').attributes('src')).toBe(source)
     wrapper.unmount()
   })
 
-  it('searches, filters by category and recovers from an empty result', async () => {
+  it('searches published songs and recovers from an empty result', async () => {
     const wrapper = mountWorks()
     const search = wrapper.find('input[type="search"]')
 
     await search.setValue('小燕子')
-    expect(wrapper.findAll('.work-card')).toHaveLength(1)
-    expect(wrapper.find('.work-card').text()).toContain('小燕子')
-
-    await search.setValue('')
-    const open = wrapper.findAll('.category-filters button')
-      .find((button) => button.text() === '开放许可录音')
-    await open?.trigger('click')
-    expect(wrapper.find('.results-status').text()).toContain('找到 2 条')
-    expect(wrapper.findAll('.work-card')).toHaveLength(2)
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(1)
+    expect(wrapper.find('.cl-song-card').text()).toContain('小燕子')
 
     await search.setValue('not-a-recording')
     expect(wrapper.find('.no-results').exists()).toBe(true)
     await wrapper.find('.no-results button').trigger('click')
-    expect(wrapper.find('.results-status').text()).toContain('找到 26 条')
-    expect(wrapper.findAll('.work-card')).toHaveLength(9)
+    expect(wrapper.find('.results-status').text()).toContain('找到 26 首')
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(9)
   })
 
-  it('filters recordings by a linked music specialty and returns to the full list', async () => {
+  it('filters published songs by a linked music specialty and returns to the full list', async () => {
     window.history.replaceState({}, '', '/works?topic=nature')
     const wrapper = mountWorks()
     await flushPromises()
 
-    expect(wrapper.find('h1').text()).toBe('大自然的歌 · 已有录音')
-    expect(wrapper.find('.topic-context').text()).toContain('来自音乐专题')
-    expect(wrapper.find('.results-status').text()).toContain('找到 10 条')
-    expect(wrapper.findAll('.work-card')).toHaveLength(9)
+    expect(wrapper.find('h1').text()).toBe('大自然的歌 · 现在能听')
+    expect(wrapper.find('.topic-context').text()).toContain('正在看合集')
+    expect(wrapper.find('.results-status').text()).toContain('找到 10 首')
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(9)
     expect(wrapper.find('[data-work-id="CN-C03"]').exists()).toBe(true)
 
     await wrapper.find('.topic-context button').trigger('click')
-    expect(wrapper.find('h1').text()).toBe('曲目列表')
+    expect(wrapper.find('h1').text()).toBe('现在能听的歌')
     expect(wrapper.find('.topic-context').exists()).toBe(false)
-    expect(wrapper.find('.results-status').text()).toContain('找到 26 条')
+    expect(wrapper.find('.results-status').text()).toContain('找到 26 首')
   })
 
   it('paginates without losing the selected audio', async () => {

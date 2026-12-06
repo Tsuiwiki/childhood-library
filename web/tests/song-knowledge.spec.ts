@@ -175,52 +175,55 @@ describe('song detail page', () => {
     expect(wrapper.find('.song-section .song-version__author').text()).toContain('中央人民广播电台少年广播合唱团')
     expect(wrapper.findAll('.song-lyrics__lines p').length).toBeGreaterThan(10)
     expect(wrapper.find('.song-score__scroll img').attributes('src')).toContain('CN-C01-score.svg')
-    // The origin section leads with the published description and cites the
-    // catalogue row it came from.
+    // The origin section leads with the published description and real places,
+    // without exposing catalogue line numbers or research paperwork.
     expect(wrapper.find('.song-origin__lead').text()).toBe('1955年电影歌曲')
     expect(wrapper.find('.song-origin__facts').text()).toContain('乔羽词、刘炽曲')
-    expect(wrapper.find('.song-origin__facts').text()).toContain('第 6 节 L')
+    expect(wrapper.find('.song-origin__facts').text()).toContain('流传地区中国')
+    expect(wrapper.find('.song-origin__facts').text()).not.toContain('研究目录')
+    expect(wrapper.find('.song-origin__facts').text()).not.toContain('原文出处')
     wrapper.unmount()
   })
 
-  it('keeps the verification paperwork in the source section, out of the story', async () => {
+  it('shows recording origin without verification paperwork or source leads', async () => {
     const wrapper = await mountSong('CN-C01')
 
-    const sources = wrapper.find('details.song-sources')
+    const sources = wrapper.find('section.song-sources')
     expect(sources.exists()).toBe(true)
-    expect(sources.text()).toContain('SHA-256')
-    expect(sources.text()).toContain('研究边界')
-
-    // The four knowledge sections must not carry the audit fields.
-    const story = wrapper.findAll('.song-section').map((section) => section.text()).join(' ')
-    expect(story).not.toContain('SHA-256')
-    expect(story).not.toContain('待核验')
+    expect(sources.text()).toContain('录音来自')
+    expect(sources.text()).toContain('约 2 分 12 秒')
+    expect(wrapper.text()).not.toContain('SHA-256')
+    expect(wrapper.text()).not.toContain('研究边界')
+    expect(wrapper.text()).not.toContain('采集日期')
+    expect(wrapper.text()).not.toContain('待核验')
+    expect(wrapper.text()).not.toContain('外部流传版本')
+    expect(wrapper.text()).not.toContain('逐曲研究文档')
     wrapper.unmount()
   })
 
-  it('lets a song without a recording in, and says so plainly', async () => {
-    const wrapper = await mountSong('V4-080')
+  it.each(['V4-080', 'CN-C26'])('does not publish a detail page without a real recording: %s', async (slug) => {
+    const wrapper = await mountSong(slug)
 
-    expect(wrapper.find('h1').text()).toBe('奔跑吧蜗牛')
-    expect(wrapper.find('.song-actions__pending').text()).toBe('录音待补')
-    expect(wrapper.find('.song-section').text()).toContain('还没有收录可以听的录音版本')
-    expect(wrapper.findAll('.song-version')).toHaveLength(0)
-    expect(wrapper.findAll('.song-section')[1].text()).toContain('歌词还没有逐字录进来')
-    expect(wrapper.find('.song-origin').text()).toContain('原文出处')
+    expect(wrapper.find('h1').text()).toBe('没找到这首歌')
+    expect(wrapper.find('.song-page').exists()).toBe(false)
+    expect(wrapper.find('.song-missing__list').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('录音待补')
+    expect(wrapper.text()).not.toContain('待核验')
     wrapper.unmount()
   })
 
-  it('says plainly that a synthesised clip is not offered as the song', async () => {
-    // CN-C26 carries a synthesised clip. The song it belongs to is
-    // 小老鼠上灯台 - the reader sees the song's name, not the name we
-    // filed the clip under.
-    const wrapper = await mountSong('CN-C26')
+  it('omits missing lyrics and score instead of rendering placeholder sections', async () => {
+    const incomplete = playableSongs.find((song) => !song.lyrics?.length && !song.score)
+    expect(incomplete).toBeDefined()
+    const wrapper = await mountSong(incomplete!.slug)
 
-    expect(wrapper.find('h1').text()).toBe('小老鼠上灯台')
-    expect(wrapper.find('.song-actions__pending').text()).toBe('录音待补')
-    expect(wrapper.find('.song-section').text()).toContain('只有程序合成的示范音')
-    expect(wrapper.find('.song-section').text()).toContain('不是原曲唱例')
-    expect(wrapper.findAll('.song-version')).toHaveLength(0)
+    const sections = wrapper.findAll('.song-section h2').map((heading) => heading.text())
+    expect(sections).toContain('唱')
+    expect(sections).not.toContain('词')
+    expect(sections).not.toContain('谱')
+    expect(wrapper.text()).not.toContain('待补')
+    expect(wrapper.text()).not.toContain('待核')
+    expect(wrapper.text()).not.toContain('时长待核')
     wrapper.unmount()
   })
 

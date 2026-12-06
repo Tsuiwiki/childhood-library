@@ -1,177 +1,187 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import ClTrackDetailDialog from '@/components/ClTrackDetailDialog.vue'
+import ClSongCard, { type SongCardItem } from '@/components/ClSongCard.vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
-import { getSpecialty, isSpecialtyId, workSpecialties, type SpecialtyId } from '@/research/specialties'
+import { useFavorites } from '@/composables/useFavorites'
+import { publishedSongs, type PublishedSong } from '@/research/readerSongs'
+import { getSpecialty, isSpecialtyId, type SpecialtyId } from '@/research/specialties'
 import {
-  assetUrl,
   listeningVersions,
   researchSamples,
-  sampleCategory,
-  toPlayerTrack,
   type ResearchSample,
-  type ResearchVersion,
 } from '@/research/samples'
+import { songBySlug } from '@/research/songKnowledge'
+import { readerEra, readerTrack } from './readerViewModel'
 
-// Only recordings a reader can actually hear as this song are listed: the
-// prototype's own synthesised clips and melody-less recitations are kept in
-// the research record, but they are not versions of the work and must not
-// stand in for one on a page a reader sees.
-const samples = researchSamples.filter((sample) => listeningVersions(sample).length > 0)
-const { playTrack, playPlaylist, stopVersion } = useAudioPlayer()
-const detailSample = ref<ResearchSample | null>(null)
+/**
+ * 听歌页只从正式发布层取歌。录音表在这里只负责提供播放文件与稳定曲序，
+ * 不再决定哪些歌能出现在读者面前。歌曲详情与版本切换都在歌曲页完成。
+ *
+ * 顺序仍跟录音表走：连播曲序与既有深链保持稳定，不会因为换了读者层
+ * 的排序而让同一份播放列表突然变序。
+ */
+interface PlayableEntry {
+  song: PublishedSong
+  sample: ResearchSample
+}
+
+const playable = computed<PlayableEntry[]>(() => {
+  const bySlug = new Map(publishedSongs.map((song) => [song.slug, song]))
+  const seen = new Set<string>()
+  const list: PlayableEntry[] = []
+  for (const sample of researchSamples) {
+    if (listeningVersions(sample).length === 0) continue
+    const owner = songBySlug(sample.id)
+    if (!owner) continue
+    const song = bySlug.get(owner.slug)
+    if (!song || seen.has(song.slug)) continue
+    seen.add(song.slug)
+    list.push({ song, sample })
+  }
+  return list
+})
+
+const { playTrack, playPlaylist, selectedTrack } = useAudioPlayer()
+const { isFavorite, toggleFavorite } = useFavorites()
 const query = ref('')
-const category = ref('all')
 const topicId = ref<SpecialtyId | null>(null)
 const page = ref(1)
 const PAGE_SIZE = 9
-const categoryFilters = [
-  { value: 'all', label: '全部录音' },
-  { value: 'internal', label: '经典原声 · 权利待核验' },
-  { value: 'open', label: '开放许可录音' },
-]
 
-const activeTopic = computed(() => topicId.value ? getSpecialty(topicId.value) : undefined)
-const filteredSamples = computed(() => {
+const activeTopic = computed(() => (topicId.value ? getSpecialty(topicId.value) : undefined))
+
+const filtered = computed(() => {
   const needle = query.value.normalize('NFKC').trim().toLocaleLowerCase()
-  return samples.filter((sample) => {
-    if (category.value !== 'all' && sampleCategory(sample) !== category.value) return false
-    if (topicId.value && !workSpecialties(sample.id).some((item) => item.id === topicId.value)) return false
+  return playable.value.filter((entry) => {
+    if (topicId.value && !entry.song.specialtyGroups.includes(topicId.value)) return false
     if (!needle) return true
-    return [sample.id, sample.workTitle, sample.kind, sample.author, sample.attribution, sample.sourceTitle, sample.license]
-      .filter(Boolean).join(' ').normalize('NFKC').toLocaleLowerCase().includes(needle)
+    return [
+      entry.song.title,
+      entry.song.slug,
+      entry.sample.id,
+      entry.song.artist,
+      entry.song.region,
+      entry.song.type,
+      entry.song.lyricLine,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .normalize('NFKC')
+      .toLocaleLowerCase()
+      .includes(needle)
   })
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredSamples.value.length / PAGE_SIZE)))
-const pageItems = computed(() => filteredSamples.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)))
+const pageItems = computed(() => filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
 
-watch([query, category, topicId], () => { page.value = 1 })
+watch([query, topicId], () => { page.value = 1 })
 watch(totalPages, (total) => { if (page.value > total) page.value = total })
 
 onMounted(() => {
   const params = new URLSearchParams(window.location.search)
   const requestedTopic = params.get('topic')
   if (requestedTopic && isSpecialtyId(requestedTopic)) topicId.value = requestedTopic
-  const workId = params.get('work')
-  if (!workId) return
-  const sample = samples.find((item) => item.id === workId)
-  if (sample) detailSample.value = sample
 })
 
 function clearFilters(): void {
   query.value = ''
-  category.value = 'all'
   topicId.value = null
 }
 
-function playFilteredSamples(): void {
-  playPlaylist(filteredSamples.value.map((sample) => toPlayerTrack(listeningVersions(sample)[0], sample)))
+function cardFor(song: PublishedSong): SongCardItem {
+  return {
+    slug: song.slug,
+    title: song.title,
+    coverUrl: song.cover ? `/${song.cover}` : undefined,
+    coverAlt: song.coverAlt ?? `《${song.title}》原创封面`,
+    lyricLine: song.lyricLine,
+    era: readerEra(song.era),
+    region: song.region,
+    artist: song.artist,
+    duration: song.duration,
+    audible: true,
+    hasWords: song.hasWords,
+    hasScore: song.hasScore,
+  }
 }
 
-function playSample(version: ResearchVersion, work: ResearchSample): void {
-  playTrack(toPlayerTrack(version, work))
+function playSong(slug: string): void {
+  const track = readerTrack(slug)
+  if (track) playTrack(track)
 }
 
-function playFromDetail(version: ResearchVersion): void {
-  if (detailSample.value) playSample(version, detailSample.value)
+function playFilteredSongs(): void {
+  const tracks = filtered.value
+    .map((entry) => readerTrack(entry.song.slug))
+    .filter((track): track is NonNullable<typeof track> => Boolean(track))
+  if (tracks.length) playPlaylist(tracks)
 }
 
-function onVersionChange(version: ResearchVersion): void {
-  const work = detailSample.value
-  if (work) stopVersion(work.id, `/audio/${version.file}`)
+function isPlaying(slug: string): boolean {
+  const track = readerTrack(slug)
+  return Boolean(track && selectedTrack.value?.id === track.id && selectedTrack.value?.source === track.source)
 }
+
 </script>
 
 <template>
   <section class="shell works-page">
     <header class="works-header">
-      <nav class="works-context" aria-label="资料导航"><RouterLink to="/library">← 资料总览</RouterLink><RouterLink to="/music">儿童音乐馆与专题</RouterLink><RouterLink to="/music/sources">已采集音源链接</RouterLink></nav>
+      <nav class="works-context" aria-label="音乐导航">
+        <RouterLink to="/music">← 儿童音乐馆</RouterLink>
+        <RouterLink to="/music/catalog">完整目录</RouterLink>
+        <RouterLink to="/favorites">我的收藏</RouterLink>
+      </nav>
       <div v-if="activeTopic" class="topic-context" aria-label="当前专题筛选">
-        <span>来自音乐专题</span>
+        <span>正在看合集</span>
         <strong>{{ activeTopic.name }}</strong>
-        <RouterLink :to="`/music/specialties/${activeTopic.id}`">返回专题档案</RouterLink>
-        <button type="button" @click="topicId = null">查看全部录音</button>
+        <RouterLink :to="`/music/specialties/${activeTopic.id}`">回到合集介绍</RouterLink>
+        <button type="button" @click="topicId = null">看全部能听的歌</button>
       </div>
-      <h1>{{ activeTopic ? `${activeTopic.name} · 已有录音` : '曲目列表' }}</h1>
-      <p>共 {{ samples.length }} 条真实录音记录。挑一首直接听，或点开看版本与详情。</p>
-      <details class="rights-note">
-        <summary>内部试听与权利边界</summary>
-        <p>权利待核验的录音仅限内部研究试听；开放许可仅对应各条目注明的具体录音。本页不是已发布曲库，也不代表数据库已经导入。程序合成的示范音不计入本列表。</p>
-      </details>
+      <h1>{{ activeTopic ? `${activeTopic.name} · 现在能听` : '现在能听的歌' }}</h1>
+      <p>这 {{ playable.length }} 首现在就能听。点封面进歌曲页看词、谱与来历；点「试听」直接放，也可以把筛选结果收成一份连续播放的歌单。</p>
     </header>
 
     <section class="filter-card" aria-labelledby="filter-title">
-      <h2 id="filter-title" class="visually-hidden">搜索和筛选录音</h2>
+      <h2 id="filter-title" class="visually-hidden">搜索和筛选</h2>
       <label class="search-field">
-        <span>搜索曲目、演唱者、来源或许可</span>
-        <input v-model="query" type="search" placeholder="例如：小燕子、CC0、中央乐团" autocomplete="off">
+        <span>搜索歌名、演唱者、题材或地区</span>
+        <input v-model="query" type="search" placeholder="例如：小燕子、摇篮曲、闽南" autocomplete="off">
       </label>
-      <div class="category-filters" role="group" aria-label="按录音类型筛选">
-        <button
-          v-for="filter in categoryFilters"
-          :key="filter.value"
-          type="button"
-          :aria-pressed="category === filter.value"
-          @click="category = filter.value"
-        >{{ filter.label }}</button>
-      </div>
       <div class="playlist-launch">
         <button
           class="detail-button playlist-start"
           type="button"
           data-playlist-start
-          :disabled="!filteredSamples.length"
-          @click="playFilteredSamples"
-        >循环播放当前 {{ filteredSamples.length }} 首</button>
+          :disabled="!filtered.length"
+          @click="playFilteredSongs"
+        >循环播放当前 {{ filtered.length }} 首</button>
         <p>包含全部筛选结果和后续分页；启动后保留这份播放列表。</p>
       </div>
       <p class="results-status" role="status" aria-live="polite">
-        找到 {{ filteredSamples.length }} 条；当前显示第 {{ page }} / {{ totalPages }} 页。
+        找到 {{ filtered.length }} 首；当前显示第 {{ page }} / {{ totalPages }} 页。
       </p>
     </section>
 
-    <div v-if="pageItems.length" class="works-grid" aria-label="已有录音列表">
-      <article v-for="sample in pageItems" :key="sample.id" class="work-card" :data-work="sample.id">
-        <button
-          class="work-cover"
-          type="button"
-          :aria-label="`查看《${sample.workTitle}》详情`"
-          @click="detailSample = sample"
-        >
-          <img :src="assetUrl(sample.materials.cover)" :alt="sample.materials.coverAlt" loading="lazy">
-        </button>
-        <div class="work-body">
-          <h2>{{ sample.workTitle }}</h2>
-          <p class="work-credit">{{ sample.author || sample.kind }}</p>
-          <p class="work-meta">{{ sample.durationLabel ?? '时长待核' }}</p>
-          <div class="work-actions">
-            <button
-              class="play-button"
-              type="button"
-              data-audio-play="true"
-              :data-work-id="sample.id"
-              :data-play="sample.id"
-              :aria-label="`试听《${sample.workTitle}》`"
-              @click="playSample(listeningVersions(sample)[0], sample)"
-            >试听 <span aria-hidden="true">▶</span></button>
-            <button
-              class="detail-link"
-              type="button"
-              :data-work-detail="sample.id"
-              @click="detailSample = sample"
-            >看详情 →</button>
-          </div>
-        </div>
-      </article>
+    <div v-if="pageItems.length" class="works-grid" aria-label="现在能听的歌">
+      <ClSongCard
+        v-for="entry in pageItems"
+        :key="entry.song.slug"
+        :song="cardFor(entry.song)"
+        :on-play="() => playSong(entry.song.slug)"
+        :playing="isPlaying(entry.song.slug)"
+        :favorited="isFavorite(entry.song.slug)"
+        :on-toggle-favorite="() => toggleFavorite(entry.song.slug)"
+      />
     </div>
 
     <div v-else class="no-results" role="status">
-      <h2>没有匹配的录音</h2>
-      <p>可以缩短关键词，或切换为“全部录音”。</p>
+      <h2>没有匹配的歌</h2>
+      <p>可以缩短关键词，或换个合集看看。</p>
       <button class="detail-button" type="button" @click="clearFilters">清空搜索与筛选</button>
     </div>
 
-    <nav v-if="filteredSamples.length > PAGE_SIZE" class="pagination" aria-label="录音列表分页">
+    <nav v-if="filtered.length > PAGE_SIZE" class="pagination" aria-label="听歌列表分页">
       <button class="detail-button" type="button" :disabled="page === 1" @click="page -= 1">上一页</button>
       <button
         v-for="number in totalPages"
@@ -185,17 +195,10 @@ function onVersionChange(version: ResearchVersion): void {
       <button class="detail-button" type="button" :disabled="page === totalPages" @click="page += 1">下一页</button>
     </nav>
   </section>
-
-  <ClTrackDetailDialog
-    :sample="detailSample"
-    @close="detailSample = null"
-    @play="playFromDetail"
-    @version-change="onVersionChange"
-  />
 </template>
 
 <style scoped>
-/* Card and button geometry copied from design-demos/works.html L299-L400. */
+/* 卡片样式收在 ClSongCard.vue 一处，首页、听歌页与专题页共用。 */
 .works-page { padding-block: 42px 64px; }
 .works-header { max-width: 850px; margin-bottom: 30px; }
 .works-context { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-bottom: 18px; font-size: 14px; font-weight: 900; }
@@ -205,34 +208,12 @@ function onVersionChange(version: ResearchVersion): void {
 .topic-context a { font-weight: 900; text-underline-offset: 4px; }
 .topic-context button { min-height: 44px; margin-left: auto; padding: 7px 11px; border: 2px solid var(--ink); background: var(--paper-light); font-size: 13px; font-weight: 900; }
 .works-header h1 { margin-bottom: 12px; font-family: var(--serif); font-size: clamp(38px, 5vw, 58px); font-weight: 900; line-height: 1.2; }
-.works-header p { margin-bottom: 12px; font-size: 17px; }
-.works-header code { padding: 1px 5px; background: rgba(25, 25, 23, .08); overflow-wrap: anywhere; }
-.rights-note { margin-top: 4px; font-size: 14px; }
-.rights-note summary { padding: 8px 0; font-weight: 900; cursor: pointer; }
-.rights-note p { margin: 0; padding: 6px 0 0; color: var(--ink-soft); line-height: 1.8; }
+.works-header p { margin-bottom: 12px; font-size: 17px; line-height: 1.85; }
 .works-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
-/* Same content-card language as HomeView: cover first, listening first.
-   Version / source / rights detail stays in the detail dialog and the
-   collapsed boundary note instead of being stamped on every card. */
-.work-card { min-width: 0; display: flex; flex-direction: column; border: var(--line); background: var(--paper-light); box-shadow: 5px 5px 0 var(--ink); /* taste-skill-ignore: 沿用首页作品卡硬阴影。 */ }
-.work-cover { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; border: 0; border-bottom: var(--line); border-radius: 0; background: var(--paper); cursor: pointer; }
-.work-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.work-body { display: flex; flex: 1; flex-direction: column; padding: 14px 16px 16px; }
-.work-body h2 { margin: 0 0 6px; font-family: var(--serif); font-size: 22px; font-weight: 900; line-height: 1.35; overflow-wrap: anywhere; }
-.work-credit { margin: 0 0 4px; font-size: 13px; font-weight: 800; line-height: 1.55; }
-.work-meta { margin: 0 0 14px; font-size: 12px; color: var(--ink-soft); }
-.work-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: auto; padding-top: 12px; border-top: 2px dashed var(--ink); font-size: 13px; font-weight: 800; }
-.play-button { min-height: 42px; padding: 7px 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--yellow); font-size: 13px; font-weight: 900; cursor: pointer; }
-.detail-link { min-height: 42px; padding: 7px 2px; border: 0; background: transparent; color: var(--ink); font-size: 13px; font-weight: 900; text-underline-offset: 4px; cursor: pointer; }
-.detail-link:hover { text-decoration: underline; }
-/* Still used by the filter, pagination and topic-context controls. */
 .detail-button { min-height: 44px; flex: 0 0 auto; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper-light); box-shadow: 3px 3px 0 var(--ink); /* taste-skill-ignore: 保留原型按钮硬阴影。 */ font-size: 14px; font-weight: 900; }
 .filter-card { margin-bottom: 30px; padding: 20px; border: var(--line); background: var(--paper-light); box-shadow: 5px 5px 0 var(--ink); /* taste-skill-ignore: 保留原型筛选卡硬阴影。 */ }
 .search-field { display: grid; gap: 7px; font-weight: 900; }
 .search-field input { width: 100%; min-height: 52px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); font: inherit; }
-.category-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.category-filters button { min-height: 44px; padding: 8px 13px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); font-size: 14px; font-weight: 800; }
-.category-filters button[aria-pressed="true"] { background: var(--blue); color: var(--paper-light); }
 .playlist-launch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; }
 .playlist-launch p { margin: 0; font-size: 13px; font-weight: 700; }
 .playlist-start { background: var(--yellow); }
@@ -242,6 +223,7 @@ function onVersionChange(version: ResearchVersion): void {
 .pagination { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 30px; }
 .page-button[aria-current="page"] { background: var(--yellow); }
 .detail-button:disabled { cursor: not-allowed; opacity: .55; }
+.detail-button:focus-visible, .topic-context button:focus-visible, .search-field input:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
 
 @media (max-width: 1100px) {
   .works-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
