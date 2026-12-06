@@ -3,13 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import ClSongCard, { type SongCardItem } from '@/components/ClSongCard.vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
 import { useFavorites } from '@/composables/useFavorites'
-import { catalogDocumentTitle, catalogDocumentUrl } from '@/research/catalog'
-import { songBySlug } from '@/research/songKnowledge'
-import { sourceLabel, type ResearchVersion } from '@/research/samples'
 import { publishedCategories, publishedSongs } from '@/research/readerSongs'
+import { readerTrack } from './readerViewModel'
 
 const query = ref('')
-const category = ref<'all' | 'china' | 'world'>('all')
+const category = ref('all')
 
 /**
  * 音乐馆目录只放**现在真的能播**的歌。
@@ -35,9 +33,6 @@ const filtered = computed(() => {
 
 const counts = computed(() => ({
   total: publishedSongs.length,
-  china: publishedCategories.find((item) => item.id === 'china')?.songs.length ?? 0,
-  world: publishedCategories.find((item) => item.id === 'world')?.songs.length ?? 0,
-  withWords: publishedSongs.filter((song) => song.hasWords).length,
 }))
 
 onMounted(() => {
@@ -52,20 +47,6 @@ function clearFilters(): void {
 
 const { playTrack, playPlaylist, selectedTrack } = useAudioPlayer()
 const { isFavorite, toggleFavorite } = useFavorites()
-
-function trackFor(slug: string) {
-  const song = songBySlug(slug)
-  const version: ResearchVersion | undefined = song?.listening
-  if (!song || !version) return null
-  return {
-    id: song.recording?.id ?? slug,
-    title: song.title,
-    source: `/audio/${version.file}`,
-    kicker: `${sourceLabel(version)} · ${version.license}`,
-    fileLabel: `${version.kind} · ${version.attribution}`,
-    kind: 'sample' as const,
-  }
-}
 
 function cardFor(song: (typeof publishedSongs)[number]): SongCardItem {
   return {
@@ -85,17 +66,17 @@ function cardFor(song: (typeof publishedSongs)[number]): SongCardItem {
 }
 
 function playSong(slug: string): void {
-  const track = trackFor(slug)
+  const track = readerTrack(slug)
   if (track) playTrack(track)
 }
 
 function playAll(): void {
-  const tracks = filtered.value.map((song) => trackFor(song.slug)).filter((track): track is NonNullable<typeof track> => Boolean(track))
+  const tracks = filtered.value.map((song) => readerTrack(song.slug)).filter((track): track is NonNullable<typeof track> => Boolean(track))
   if (tracks.length) playPlaylist(tracks)
 }
 
 function isPlaying(slug: string): boolean {
-  const track = trackFor(slug)
+  const track = readerTrack(slug)
   return Boolean(track && selectedTrack.value?.id === track.id && selectedTrack.value?.source === track.source)
 }
 </script>
@@ -111,21 +92,6 @@ function isPlaying(slug: string): boolean {
       <p class="catalog-lead">
         这里的每一首，现在都能听。{{ counts.total }} 首经典儿歌，慢慢听。
       </p>
-      <div class="catalog-numbers" aria-label="目录收录情况">
-        <div><strong>{{ counts.total }}</strong><span>首歌</span></div>
-        <div><strong>{{ counts.china }}</strong><span>中国经典</span></div>
-        <div><strong>{{ counts.world }}</strong><span>世界经典</span></div>
-        <div><strong>{{ counts.withWords }}</strong><span>有歌词曲谱</span></div>
-      </div>
-      <details class="catalog-details">
-        <summary>这些歌是从哪儿来的</summary>
-        <p>
-          经典儿歌的挑选参考《{{ catalogDocumentTitle }}》等公开目录，
-          再逐首找到真正能播放的录音。只有名字的、只有书目条目的、
-          只有第三方播放链接的，都不放在这一页。
-        </p>
-        <a :href="catalogDocumentUrl" target="_blank" rel="noopener noreferrer">查看参考目录 ↗</a>
-      </details>
     </section>
 
     <section class="shell catalog-filter" aria-labelledby="catalog-filter-title">
@@ -141,7 +107,7 @@ function isPlaying(slug: string): boolean {
             :key="item.id"
             type="button"
             :aria-pressed="category === item.id"
-            @click="category = item.id as typeof category"
+            @click="category = item.id"
           >{{ item.name }} {{ item.songs.length }}</button>
         </div>
         <button type="button" class="catalog-play-all" :disabled="!filtered.length" @click="playAll">
@@ -180,14 +146,6 @@ function isPlaying(slug: string): boolean {
 .catalog-context a { text-underline-offset: 4px; }
 .catalog-hero h1 { margin-bottom: 12px; font-family: var(--serif); font-size: clamp(40px, 6vw, 62px); line-height: 1.15; }
 .catalog-lead { max-width: 780px; margin-bottom: 24px; font-size: 17px; line-height: 1.85; }
-.catalog-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
-.catalog-numbers div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1.5px solid color-mix(in srgb, var(--ink) 72%, transparent); background: var(--paper-light); }
-.catalog-numbers strong { font-family: var(--serif); font-size: 30px; line-height: 1.2; }
-.catalog-numbers span { font-size: 13px; font-weight: 800; color: var(--ink-soft); }
-.catalog-details { max-width: 780px; padding: 0; border-left: 4px solid var(--blue); background: var(--paper-light); }
-.catalog-details summary { padding: 10px 14px; font-size: 14px; font-weight: 900; cursor: pointer; }
-.catalog-details p { margin: 0; padding: 0 14px 10px; font-size: 13px; line-height: 1.8; color: var(--ink-soft); }
-.catalog-details a { display: inline-block; padding: 0 14px 12px; font-size: 13px; font-weight: 800; }
 .catalog-filter { margin-bottom: 26px; padding: 20px; border: 1.5px solid color-mix(in srgb, var(--ink) 72%, transparent); background: var(--paper-light); }
 .catalog-search { display: grid; gap: 7px; font-weight: 900; }
 .catalog-search input { width: 100%; min-height: 52px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); font: inherit; }
@@ -210,7 +168,6 @@ function isPlaying(slug: string): boolean {
 @media (max-width: 640px) {
   .catalog-page > .shell { width: min(calc(100% - 32px), var(--page-width)); }
   .catalog-hero { padding-block: 30px 22px; }
-  .catalog-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .catalog-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; }
   .catalog-play-all { margin-left: 0; }
 }

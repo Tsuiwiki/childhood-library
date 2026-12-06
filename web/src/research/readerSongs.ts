@@ -144,11 +144,11 @@ export function publishedSongBySlug(slug: string): PublishedSong | undefined {
 }
 
 /**
- * 分类。
+ * 分类只列真正有内容的项目。
  *
- * 分类只列真正有内容的。产品需求里写了「传统童谣」「校园经典」，但
- * 目前这两个分类一首能播的歌都没有，所以不出现在目录上 —— 空分类
- * 比少一个分类更糟。
+ * 每首歌只进一个主分类，避免切换分类时重复计数。传统童谣与校园经典
+ * 只认策展资料中明确写出的类型，不根据歌名或年代猜测；世界经典优先于
+ * 中国经典，但已经被明确标为传统童谣的作品留在传统童谣里。
  */
 export interface SongCategory {
   id: string
@@ -157,14 +157,23 @@ export interface SongCategory {
 }
 
 export const publishedCategories: SongCategory[] = (() => {
-  // 「世界经典」优先：一首歌同时属于中国经典与世界经典时，按世界经典算，
-  // 这样各分类的数字加起来正好是总数。
-  const world = publishedSongs.filter((song) => song.specialtyGroups.includes('world'))
-  const worldSlugs = new Set(world.map((song) => song.slug))
-  const china = publishedSongs.filter((song) => !worldSlugs.has(song.slug))
+  const traditional = publishedSongs.filter((song) => song.type?.includes('传统童谣'))
+  const traditionalSlugs = new Set(traditional.map((song) => song.slug))
+  const campus = publishedSongs.filter((song) =>
+    !traditionalSlugs.has(song.slug) && song.type?.includes('校园'))
+  const campusSlugs = new Set(campus.map((song) => song.slug))
+  const world = publishedSongs.filter((song) =>
+    !traditionalSlugs.has(song.slug)
+    && !campusSlugs.has(song.slug)
+    && song.specialtyGroups.includes('world'))
+  const assigned = new Set([...traditionalSlugs, ...campusSlugs, ...world.map((song) => song.slug)])
+  const china = publishedSongs.filter((song) => !assigned.has(song.slug))
+
   return [
     { id: 'all', name: '全部歌曲', songs: publishedSongs },
     { id: 'china', name: '中国经典', songs: china },
+    { id: 'traditional', name: '传统童谣', songs: traditional },
+    { id: 'campus', name: '校园经典', songs: campus },
     { id: 'world', name: '世界经典', songs: world },
-  ]
+  ].filter((item) => item.id === 'all' || item.songs.length > 0)
 })()

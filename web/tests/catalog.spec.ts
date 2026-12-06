@@ -3,7 +3,6 @@ import { createMemoryHistory } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CatalogView from '../src/views/CatalogView.vue'
 import FavoritesView from '../src/views/FavoritesView.vue'
-import { catalogDocumentUrl, catalogEntries, catalogLineUrl } from '@/research/catalog'
 import { publishedCategories, publishedSongs } from '@/research/readerSongs'
 import { readerSongs } from '@/research/readerSongs'
 import { createAppRouter } from '@/router'
@@ -31,11 +30,6 @@ const mountCatalog = (path = '/music/catalog') => mountView(CatalogView, path)
  * 条目的、只有第三方播放链接的，都不出现在这一页。
  */
 describe('歌曲目录', () => {
-  it('keeps the published catalogue verifiable', () => {
-    expect(catalogEntries).toHaveLength(219)
-    expect(catalogLineUrl(catalogEntries[0]!)).toBe(`${catalogDocumentUrl}#L47`)
-  })
-
   it('shows only songs that can actually be played', () => {
     // 319 首歌里，绝大多数还没有录音。目录页只放能播的那一小部分。
     expect(readerSongs.length).toBe(319)
@@ -48,8 +42,6 @@ describe('歌曲目录', () => {
   })
 
   it('groups songs into categories that actually have content', () => {
-    // 分类不许是空的。「传统童谣」「校园经典」目前一首能播的都没有，
-    // 所以它们不出现在分类里。
     const total = publishedCategories.find((item) => item.id === 'all')!.songs.length
     expect(total).toBe(publishedSongs.length)
     for (const item of publishedCategories) {
@@ -59,6 +51,12 @@ describe('歌曲目录', () => {
       .filter((item) => item.id !== 'all')
       .reduce((acc, item) => acc + item.songs.length, 0)
     expect(sum).toBe(total)
+
+    // 只按资料中明确写出的类型归类，不凭歌名猜测。
+    const traditional = publishedCategories.find((item) => item.id === 'traditional')!
+    const campus = publishedCategories.find((item) => item.id === 'campus')!
+    expect(traditional.songs.map((song) => song.title)).toContain('Twinkle, Twinkle, Little Star')
+    expect(campus.songs.map((song) => song.title)).toEqual(expect.arrayContaining(['让我们荡起双桨', '童年']))
   })
 
   it('renders one card per playable song, with cover, artist, duration and a play button', async () => {
