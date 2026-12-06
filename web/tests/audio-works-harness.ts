@@ -20,7 +20,7 @@ const AudioWorksHarness = defineComponent({
     } = useAudioPlayer()
     return { selectedTrack, playlistPosition, playlistLength, nextTrack, previousTrack, closePlayer }
   },
-  template: '<WorksView /><ClAudioPlayer :track="selectedTrack" :playlist-position="playlistPosition" :playlist-length="playlistLength" @next="nextTrack" @previous="previousTrack" @close="closePlayer" />',
+  template: '<WorksView /><ClAudioPlayer :track="selectedTrack" :playlist-position="playlistPosition" :playlist-length="playlistLength" @next="nextTrack" @previous="previousTrack" @ended="nextTrack" @close="closePlayer" />',
 })
 
 export function mountAudioWorks(attach = false) {

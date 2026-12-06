@@ -2,7 +2,6 @@
 import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
-import { catalogVolumeInfo } from '@/research/catalog'
 import { assetUrl, externalUrl, type ResearchVersion } from '@/research/samples'
 import {
   playableSongs,
@@ -24,18 +23,7 @@ const song = computed<SongKnowledge | undefined>(() => {
   return match?.versions.length ? match : undefined
 })
 
-const volumeLabels = computed(() =>
-  (song.value?.catalogEntries ?? []).map((entry) => catalogVolumeInfo[entry.volume].label),
-)
-
-const eraLine = computed(() => {
-  if (!song.value) return ''
-  const parts = [readerEra(songEra(song.value))]
-  if (song.value.eraRanges.length && !song.value.years.length) {
-    parts.push(`《中国儿童歌曲百年经典》${volumeLabels.value.join('、')}`)
-  }
-  return parts.join(' · ')
-})
+const eraLine = computed(() => song.value ? readerEra(songEra(song.value)) : '')
 
 const creditLine = computed(() => {
   if (!song.value) return ''
@@ -52,26 +40,11 @@ const background = computed(() => song.value?.clue?.background ?? '')
 const hasOriginFacts = computed(() => {
   const current = song.value
   if (!current) return false
-  return Boolean(
-    current.clue?.credits
-    || current.catalogEntries.length
-    || current.regions.length
-    || current.types.length,
-  )
+  return Boolean(current.clue?.credits || current.regions.length || current.types.length)
 })
 const hasOrigin = computed(() => Boolean(background.value || hasOriginFacts.value))
 
 const playable = computed(() => Boolean(song.value?.versions.length))
-const sourceMeta = computed(() => {
-  const current = song.value
-  if (!current?.listening) return ''
-  return [current.durationLabel, current.listening.attribution].filter(Boolean).join(' · ')
-})
-const hasListeningSource = computed(() => {
-  const current = song.value
-  if (!current?.listening) return false
-  return Boolean(current.listening.sourceTitle || externalUrl(current.listening.sourcePage) || sourceMeta.value)
-})
 
 function listen(version: ResearchVersion): void {
   if (!song.value?.recording) return
@@ -161,7 +134,6 @@ watchEffect(() => {
                 :aria-pressed="isPlaying(version)"
                 @click="listen(version)"
               >{{ isPlaying(version) ? '正在播放' : '试听' }} <span aria-hidden="true">▶</span></button>
-              <a v-if="externalUrl(version.sourcePage)" :href="externalUrl(version.sourcePage)!" target="_blank" rel="noopener noreferrer">录音来源 ↗</a>
             </div>
           </article>
         </div>
@@ -207,26 +179,10 @@ watchEffect(() => {
           <p v-if="background" class="song-origin__lead">{{ background }}</p>
           <dl v-if="hasOriginFacts" class="song-origin__facts">
             <div v-if="song.clue?.credits"><dt>词曲</dt><dd>{{ song.clue.credits }}</dd></div>
-            <div v-if="song.catalogEntries.length"><dt>收录于</dt><dd>《中国儿童歌曲百年经典》{{ volumeLabels.join('、') }}</dd></div>
             <div v-if="song.regions.length"><dt>流传地区</dt><dd>{{ song.regions.join('、') }}</dd></div>
             <div v-if="song.types.length"><dt>歌曲类型</dt><dd>{{ song.types.join('、') }}</dd></div>
           </dl>
         </div>
-      </section>
-
-      <!-- 只保留读者能理解的录音出处、演唱者与时长；校验字段留在数据层。 -->
-      <section v-if="hasListeningSource && song.listening" class="song-sources">
-        <h3>录音来自</h3>
-        <p v-if="song.listening.sourceTitle || externalUrl(song.listening.sourcePage)" class="song-sources__origin">
-          <span v-if="song.listening.sourceTitle">{{ song.listening.sourceTitle }}</span>
-          <a
-            v-if="externalUrl(song.listening.sourcePage)"
-            :href="externalUrl(song.listening.sourcePage)!"
-            target="_blank"
-            rel="noopener noreferrer"
-          >看原文 ↗</a>
-        </p>
-        <p v-if="sourceMeta" class="song-sources__meta">{{ sourceMeta }}</p>
       </section>
     </div>
   </article>
@@ -277,11 +233,6 @@ watchEffect(() => {
 .song-origin__facts div + div { border-top: 2px dashed var(--ink); }
 .song-origin__facts dt { font-size: 13px; font-weight: 900; }
 .song-origin__facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-.song-sources { margin-top: 26px; padding: 14px 18px; border: 2px dashed var(--ink); }
-.song-sources h3 { margin: 0 0 6px; font-size: 13px; font-weight: 900; letter-spacing: .16em; color: var(--ink-soft); }
-.song-sources__origin { margin: 0 0 4px; font-size: 14px; font-weight: 800; }
-.song-sources__origin a { text-underline-offset: 4px; }
-.song-sources__meta { margin: 0; font-size: 13px; color: var(--ink-soft); }
 .song-missing { padding-block: 60px; width: min(calc(100% - 48px), 1080px); }
 .song-missing h1 { margin: 0 0 10px; font-family: var(--serif); font-size: 34px; font-weight: 900; }
 .song-missing p { margin: 0 0 18px; font-size: 15px; line-height: 1.8; }
@@ -309,7 +260,6 @@ watchEffect(() => {
   .song-versions,
   .song-score,
   .song-origin,
-  .song-sources,
   .song-missing__list {
     display: none !important;
   }

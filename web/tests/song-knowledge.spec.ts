@@ -185,13 +185,15 @@ describe('song detail page', () => {
     wrapper.unmount()
   })
 
-  it('shows recording origin without verification paperwork or source leads', async () => {
+  it('keeps catalogue, recording source leads and verification paperwork off the page', async () => {
     const wrapper = await mountSong('CN-C01')
 
-    const sources = wrapper.find('section.song-sources')
-    expect(sources.exists()).toBe(true)
-    expect(sources.text()).toContain('录音来自')
-    expect(sources.text()).toContain('约 2 分 12 秒')
+    expect(wrapper.find('section.song-sources').exists()).toBe(false)
+    expect(wrapper.find('.song-version__time').text()).toContain('约 2 分 12 秒')
+    expect(wrapper.text()).not.toContain('中国儿童歌曲百年经典')
+    expect(wrapper.text()).not.toContain('收录于')
+    expect(wrapper.text()).not.toContain('录音来自')
+    expect(wrapper.text()).not.toContain('录音来源')
     expect(wrapper.text()).not.toContain('SHA-256')
     expect(wrapper.text()).not.toContain('研究边界')
     expect(wrapper.text()).not.toContain('采集日期')

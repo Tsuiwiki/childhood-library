@@ -60,7 +60,7 @@ const collections = computed(() =>
 const summary = computed(() => [
   { value: publishedSongs.length, label: '首现在能听', to: '/music/catalog' },
   { value: collections.value.length, label: '个主题', to: '/music' },
-  { value: hallRecords('story').length + hallRecords('poetry').length, label: '条故事与诗词', to: '/library' },
+  { value: hallRecords('story').length + hallRecords('poetry').length, label: '条故事与诗词', to: '/story' },
 ])
 
 const readingHalls = [
@@ -156,7 +156,7 @@ function resumeRecent(): void {
           :key="collection.id"
           class="collection-card"
           :class="`is-${collection.tone}`"
-          :to="{ path: '/works', query: { topic: collection.id } }"
+          :to="`/music/specialties/${collection.id}`"
         >
           <span class="collection-no">{{ collection.no }}</span>
           <span class="collection-name">{{ collection.name }}</span>
@@ -201,13 +201,6 @@ function resumeRecent(): void {
           <span class="reading-go">翻目录 <span aria-hidden="true">→</span></span>
         </RouterLink>
       </div>
-    </section>
-
-    <section class="shell section-block boundary" aria-label="关于这批录音">
-      <details>
-        <summary>关于这些录音</summary>
-        <p>这里列出的歌曲都能在线播放，录音来源在歌曲页注明。本站不提供下载，也不转卖。</p>
-      </details>
     </section>
   </div>
 </template>
@@ -284,10 +277,6 @@ function resumeRecent(): void {
 .reading-card strong { font-size: 14px; }
 .reading-card p { margin: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.7; }
 .reading-go { margin-top: auto; padding-top: 14px; font-size: 13px; font-weight: 900; }
-.boundary { padding-bottom: 20px; }
-.boundary details { max-width: 860px; font-size: 14px; }
-.boundary summary { padding: 8px 0; font-weight: 900; cursor: pointer; }
-.boundary p { margin: 0; padding: 4px 0 0; color: var(--ink-soft); line-height: 1.8; }
 @media (max-width: 1000px) { .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .reading-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .home-page > .shell { width: min(calc(100% - 32px), var(--page-width)); }

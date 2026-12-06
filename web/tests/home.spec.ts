@@ -40,7 +40,9 @@ describe('published-song home page', () => {
     expect(wrapper.find('[data-work="CN-C01"] .cl-song-card__sub').text()).toContain('1955 年')
     expect(wrapper.findAll('.summary-strip a')).toHaveLength(3)
     expect(wrapper.find('.summary-strip').text()).toContain(String(publishedSongs.length))
-    expect(wrapper.find('.boundary details').exists()).toBe(true)
+    expect(wrapper.findAll('.summary-strip a')[2].attributes('href')).toBe('/story')
+    expect(wrapper.find('.boundary').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('关于这些录音')
     expect(wrapper.text()).not.toContain('音源线索')
     expect(wrapper.text()).not.toContain('待采集')
     expect(wrapper.text()).not.toContain('待核验')
@@ -61,7 +63,11 @@ describe('published-song home page', () => {
     const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'))
     expect(hrefs).toContain('/music/catalog')
     expect(hrefs).toContain('/favorites')
-    expect(hrefs.some((href) => href?.startsWith('/works?topic='))).toBe(true)
+    for (const theme of expectedCollections) {
+      expect(hrefs).toContain(`/music/specialties/${theme.id}`)
+    }
+    expect(hrefs.some((href) => href?.startsWith('/works?topic='))).toBe(false)
+    expect(hrefs).not.toContain('/library')
     expect(hrefs).toContain('/story')
     expect(hrefs).toContain('/poetry')
     expect(hrefs).not.toContain('/music/sources')
