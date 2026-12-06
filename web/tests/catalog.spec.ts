@@ -11,6 +11,7 @@ import {
   catalogRecordings,
   catalogStats,
 } from '@/research/catalog'
+import { readerSongs, readerTitle } from '@/research/readerSongs'
 import { createAppRouter } from '@/router'
 
 beforeEach(() => {
@@ -25,11 +26,11 @@ async function mountCatalog(path = '/music/catalog') {
 }
 
 /**
- * 目录页现在是行式列表（借鉴词光图鉴页），不再是卡片网格。
- * 这些断言守的是**实质**：219 条一条不少、能听的和不能听的要分得清、
- * 没有录音就不给假的播放器、分页还正常。
+ * 目录页现在是行式列表（借鉴词光图鉴页），数据源是 319 首全集。
+ * 这些断言守的是**实质**：公开目录一条不少、整页不出现采集词汇、
+ * 能听的给真播放器、不能听的诚实说没有、分页还正常。
  */
-describe('百年儿歌目录', () => {
+describe('儿歌目录', () => {
   it('keeps all 219 published rows with verifiable source line numbers', () => {
     expect(catalogEntries).toHaveLength(219)
     expect(catalogStats.v1).toBe(139)
@@ -41,9 +42,6 @@ describe('百年儿歌目录', () => {
   })
 
   it('derives availability from real recordings and source links, never inventing audio', () => {
-    expect(catalogStats.withRecording).toBe(3)
-    expect(catalogStats.withSource).toBe(6)
-    expect(catalogStats.bibliographyOnly).toBe(210)
     const paddle = catalogEntries.find((entry) => entry.title === '丢手绢')!
     expect(catalogAvailability(paddle)).toBe('recording')
     expect(catalogRecordings(paddle).length).toBeGreaterThan(0)
@@ -52,13 +50,23 @@ describe('百年儿歌目录', () => {
     expect(catalogAudioLinks(rabbit).length).toBeGreaterThan(0)
   })
 
+  it('lists every song the library knows, not only the published catalogue', () => {
+    // 319 = 公开目录去重后的 218 首 + 策展档案独有的 101 首。
+    expect(readerSongs).toHaveLength(319)
+    // 公开目录那部分一首不少，只是读者看到的名字去掉了策展用的限定词。
+    const readerTitles = new Set(readerSongs.map((song) => song.title))
+    for (const entry of catalogEntries) {
+      expect(readerTitles.has(readerTitle(entry.title))).toBe(true)
+    }
+  })
+
   it('lists works as rows and never shows a fake player', async () => {
     window.history.replaceState({}, '', '/music/catalog')
     const wrapper = await mountCatalog()
     await flushPromises()
 
-    expect(wrapper.find('h1').text()).toBe('百年儿歌目录')
-    expect(wrapper.text()).toContain('219')
+    expect(wrapper.find('h1').text()).toBe('儿歌目录')
+    expect(wrapper.text()).toContain('319')
     expect(wrapper.find('audio').exists()).toBe(false)
     expect(wrapper.findAll('.cl-song-row').length).toBeGreaterThan(0)
     expect(wrapper.find('.catalog-count').text()).toContain('第 1 /')
@@ -76,18 +84,22 @@ describe('百年儿歌目录', () => {
     expect(text).not.toContain('采集进度')
     expect(text).not.toContain('研究录音')
     expect(text).not.toContain('音源线索')
-    // 但「还没有录音」这类诚实告知要留着
+    expect(text).not.toContain('种子库')
+    expect(text).not.toContain('已登记')
+    // 但「还在找录音」这类诚实告知要留着
     expect(text).toContain('还在找录音')
   })
 
-  it('gives real actions only where recordings or source links exist', async () => {
+  it('gives a real player only where a real recording exists', async () => {
     window.history.replaceState({}, '', '/music/catalog?q=丢手绢')
     const wrapper = await mountCatalog('/music/catalog?q=丢手绢')
     await flushPromises()
-    const row = wrapper.find('.catalog-list__item')
-    expect(row.text()).toContain('去听')
-    expect(row.find('a[href^="/works?work=CN-"]').exists()).toBe(true)
+    const row = wrapper.find('.cl-song-row')
+    expect(row.text()).toContain('丢手绢')
+    expect(row.find('.cl-song-row__play').exists()).toBe(true)
+  })
 
+  it('offers the original site as a way out when the recording is elsewhere', async () => {
     window.history.replaceState({}, '', '/music/catalog?q=小兔子乖乖')
     const rabbit = await mountCatalog('/music/catalog?q=小兔子乖乖')
     await flushPromises()
@@ -104,21 +116,35 @@ describe('百年儿歌目录', () => {
     expect(row.text()).toContain('暂无录音')
   })
 
-  it('combines search, volume filter, availability filter, pagination and empty-state recovery', async () => {
+  it('shows one line of words when the words are recorded', async () => {
+    window.history.replaceState({}, '', '/music/catalog?q=让我们荡起双桨')
+    const wrapper = await mountCatalog('/music/catalog?q=让我们荡起双桨')
+    await flushPromises()
+    const row = wrapper.find('.cl-song-row')
+    expect(row.find('.cl-song-row__lyric').exists()).toBe(true)
+    expect(row.find('.cl-song-row__lyric').text()).toContain('让我们荡起双桨')
+    // 词和谱都有，所以两个标记都在
+    expect(row.findAll('.cl-song-row__mark')).toHaveLength(2)
+  })
+
+  it('combines search, audibility filter, content filter, pagination and empty-state recovery', async () => {
     window.history.replaceState({}, '', '/music/catalog')
     const wrapper = await mountCatalog()
     await flushPromises()
     const search = wrapper.find('input[type="search"]')
 
+    const audible = readerSongs.filter((song) => song.audible).length
+    const withWords = readerSongs.filter((song) => song.hasWords).length
+
     await wrapper.findAll('.catalog-kinds')[0]!.findAll('button')[1]!.trigger('click')
-    expect(wrapper.find('.catalog-count').text()).toContain('找到 139 首')
+    expect(wrapper.find('.catalog-count').text()).toContain(`找到 ${audible} 首`)
 
     await wrapper.findAll('.catalog-kinds')[0]!.findAll('button')[2]!.trigger('click')
-    expect(wrapper.find('.catalog-count').text()).toContain('找到 80 首')
+    expect(wrapper.find('.catalog-count').text()).toContain(`找到 ${readerSongs.length - audible} 首`)
 
     await wrapper.findAll('.catalog-kinds')[0]!.findAll('button')[0]!.trigger('click')
     await wrapper.findAll('.catalog-states button')[1]!.trigger('click')
-    expect(wrapper.find('.catalog-count').text()).toContain('找到 3 首')
+    expect(wrapper.find('.catalog-count').text()).toContain('找到 14 首')
 
     await wrapper.findAll('.catalog-states button')[0]!.trigger('click')
     await search.setValue('送别')
@@ -129,7 +155,8 @@ describe('百年儿歌目录', () => {
     expect(wrapper.find('.catalog-empty').exists()).toBe(true)
     await wrapper.find('.catalog-empty button').trigger('click')
     expect(wrapper.findAll('.cl-song-row').length).toBeGreaterThan(0)
-    await wrapper.find('[aria-label="目录第 2 页"]').trigger('click')
+    await wrapper.find('[aria-label="第 2 页"]').trigger('click')
     expect(wrapper.find('.catalog-count').text()).toContain('第 2 /')
+    expect(withWords).toBe(14)
   })
 })

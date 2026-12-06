@@ -1,96 +1,116 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import ClSongRow from '@/components/ClSongRow.vue'
-import {
-  catalogAudioLinks,
-  catalogAvailability,
-  catalogDocumentTitle,
-  catalogDocumentUrl,
-  catalogEntries,
-  catalogLineUrl,
-  catalogRecordings,
-  catalogSpecialtyWork,
-  catalogStats,
-  catalogVolumeInfo,
-  type CatalogAvailability,
-  type CatalogVolume,
-} from '@/research/catalog'
+import { useAudioPlayer } from '@/composables/useAudioPlayer'
+import { catalogDocumentTitle, catalogDocumentUrl, catalogLineUrl, catalogStats } from '@/research/catalog'
+import { allSongs, songBySlug } from '@/research/songKnowledge'
+import { sourceLabel } from '@/research/samples'
+import { readerSongs } from '@/research/readerSongs'
 
 const query = ref('')
-const volume = ref<'all' | CatalogVolume>('all')
-const availability = ref<'all' | CatalogAvailability>('all')
+const audibility = ref<'all' | 'audible' | 'silent'>('all')
+const content = ref<'all' | 'words' | 'score'>('all')
 const page = ref(1)
-const PAGE_SIZE = 24
-
-const volumeFilters = [
-  { value: 'all', label: `全部 ${catalogStats.total} 首` },
-  { value: 'V1', label: `第一卷 ${catalogStats.v1} 首` },
-  { value: 'V4', label: `第四卷 ${catalogStats.v4} 首` },
-] as const
+const PAGE_SIZE = 30
 
 /**
- * 筛选按「读者能不能听到」来说，而不是按我们内部的采集状态。
- * 内部的三态（recording / source / bibliography）是采集流程的分类，
- * 读者只关心一件事：现在听不听得到。
+ * 目录页按「读者」来组织，而不是按「我们采到了什么」来组织。
+ *
+ * 以前这里有三档内部状态（recording / source / bibliography），那是采集
+ * 流程的分类。读者只问两件事：这首歌现在听不听得到？它有没有词、有没有谱。
  */
-const availabilityFilters = [
+const audibilityFilters = [
   { value: 'all', label: '全部' },
-  { value: 'recording', label: '能听' },
-  { value: 'source', label: '去原站听' },
-  { value: 'bibliography', label: '还没有录音' },
+  { value: 'audible', label: '能直接听' },
+  { value: 'silent', label: '还在找录音' },
 ] as const
 
-const filteredEntries = computed(() => {
+const contentFilters = [
+  { value: 'all', label: '全部' },
+  { value: 'words', label: '有词' },
+  { value: 'score', label: '有谱' },
+] as const
+
+const filtered = computed(() => {
   const needle = query.value.normalize('NFKC').trim().toLocaleLowerCase('zh-CN')
-  return catalogEntries.filter((entry) => {
-    if (volume.value !== 'all' && entry.volume !== volume.value) return false
-    if (availability.value !== 'all' && catalogAvailability(entry) !== availability.value) return false
+  return readerSongs.filter((song) => {
+    if (audibility.value === 'audible' && !song.audible) return false
+    if (audibility.value === 'silent' && song.audible) return false
+    if (content.value === 'words' && !song.hasWords) return false
+    if (content.value === 'score' && !song.hasScore) return false
     if (!needle) return true
-    return [entry.id, entry.title, entry.volume, entry.era]
-      .join(' ').normalize('NFKC').toLocaleLowerCase('zh-CN').includes(needle)
+    return [song.title, song.era, song.region, song.type, song.lyricLine]
+      .filter(Boolean)
+      .join(' ')
+      .normalize('NFKC')
+      .toLocaleLowerCase('zh-CN')
+      .includes(needle)
   })
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredEntries.value.length / PAGE_SIZE)))
-const firstIndex = computed(() => (page.value - 1) * PAGE_SIZE)
-const pageItems = computed(() => filteredEntries.value.slice(firstIndex.value, firstIndex.value + PAGE_SIZE))
 
-watch([query, volume, availability], () => { page.value = 1 })
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)))
+const firstIndex = computed(() => (page.value - 1) * PAGE_SIZE)
+const pageItems = computed(() => filtered.value.slice(firstIndex.value, firstIndex.value + PAGE_SIZE))
+
+const counts = computed(() => ({
+  total: readerSongs.length,
+  audible: readerSongs.filter((song) => song.audible).length,
+  words: readerSongs.filter((song) => song.hasWords).length,
+  score: readerSongs.filter((song) => song.hasScore).length,
+}))
+
+watch([query, audibility, content], () => { page.value = 1 })
 watch(totalPages, (total) => { if (page.value > total) page.value = total })
 
 onMounted(() => {
   const params = new URLSearchParams(window.location.search)
   query.value = params.get('q') ?? ''
-  const requestedVolume = params.get('volume')
-  if (requestedVolume === 'V1' || requestedVolume === 'V4') volume.value = requestedVolume
 })
 
 function clearFilters(): void {
   query.value = ''
-  volume.value = 'all'
-  availability.value = 'all'
+  audibility.value = 'all'
+  content.value = 'all'
 }
 
-/**
- * 每一行要给读者看的东西。目录条目本身没有歌词，
- * 歌词要从策展档案和录音记录里找 —— 那是 data 层的派生，
- * 这里只按已有导出取，取不到就留空。
- */
-function rowFor(entry: (typeof catalogEntries)[number], index: number) {
-  const recordings = catalogRecordings(entry)
-  const specialty = catalogSpecialtyWork(entry)
-  const availabilityOf = catalogAvailability(entry)
-  return {
-    slug: recordings[0]?.id ?? entry.id,
-    title: entry.title,
-    lyricLine: undefined,
-    era: `${catalogVolumeInfo[entry.volume].label} · ${entry.era}`,
-    region: specialty?.region,
-    audible: availabilityOf === 'recording',
-    hasWords: false,
-    hasScore: false,
-    no: firstIndex.value + index + 1,
-  }
+const { playTrack, selectedTrack } = useAudioPlayer()
+
+/** 一首歌在站内能不能播，以及播的是哪一段。 */
+function playbackFor(slug: string) {
+  const song = songBySlug(slug)
+  if (!song?.listening || !song.recording) return null
+  return { song, version: song.listening }
 }
+
+function playSong(slug: string): void {
+  const found = playbackFor(slug)
+  if (!found) return
+  const { song, version } = found
+  playTrack({
+    id: song.recording?.id ?? slug,
+    title: song.title,
+    source: `/audio/${version.file}`,
+    kicker: `${sourceLabel(version)} · ${version.license}`,
+    fileLabel: `${version.kind} · ${version.attribution}`,
+    kind: 'sample',
+  })
+}
+
+function isPlaying(slug: string): boolean {
+  const found = playbackFor(slug)
+  if (!found) return false
+  return selectedTrack.value?.id === found.song.recording?.id
+    && selectedTrack.value?.source === `/audio/${found.version.file}`
+}
+
+/** 这一首歌还有没有别的去处：原站链接、目录原文。 */
+function exitsFor(slug: string) {
+  const song = songBySlug(slug)
+  if (!song) return { links: 0, catalogId: undefined }
+  return { links: song.audioLinks.length, catalogId: song.catalogEntries[0]?.id }
+}
+
+const catalogEntryById = new Map(allSongs.flatMap((song) => song.catalogEntries.map((entry) => [entry.id, entry])))
 </script>
 
 <template>
@@ -99,22 +119,27 @@ function rowFor(entry: (typeof catalogEntries)[number], index: number) {
       <nav class="catalog-context" aria-label="音乐导航">
         <RouterLink to="/music">← 儿童音乐馆</RouterLink>
         <RouterLink to="/works">听歌</RouterLink>
-        <RouterLink to="/music/sources">去原站找</RouterLink>
+        <RouterLink to="/music/map">歌曲星图</RouterLink>
       </nav>
-      <h1 id="catalog-title">百年儿歌目录</h1>
+      <h1 id="catalog-title">儿歌目录</h1>
       <p class="catalog-lead">
-        《中国儿童歌曲百年经典》公开目录里的 <strong>{{ catalogStats.total }}</strong> 首经典儿歌。
-        有的已经能直接听，有的还在找录音 —— 都留着，慢慢补。
+        这里的 <strong>{{ counts.total }}</strong> 首，都是给孩子唱的经典儿歌。
+        有的现在就能听，有的还在找录音 —— 都留着，慢慢补。
       </p>
       <div class="catalog-numbers" aria-label="目录收录情况">
-        <div><strong>{{ catalogStats.total }}</strong><span>首歌</span></div>
-        <div><strong>{{ catalogStats.withRecording }}</strong><span>可以直接听</span></div>
-        <div><strong>{{ catalogStats.withSource }}</strong><span>可以去原站听</span></div>
-        <div><strong>{{ catalogStats.bibliographyOnly }}</strong><span>还在找录音</span></div>
+        <div><strong>{{ counts.total }}</strong><span>首歌</span></div>
+        <div><strong>{{ counts.audible }}</strong><span>可以直接听</span></div>
+        <div><strong>{{ counts.words }}</strong><span>有歌词</span></div>
+        <div><strong>{{ counts.score }}</strong><span>有曲谱</span></div>
       </div>
       <details class="catalog-details">
         <summary>这份目录是怎么来的</summary>
-        <p>条目依 {{ catalogDocumentTitle }} 的公开目录次序登记。第二、三卷尚未取得可逐首核验的公开目录，所以这里只有两卷共 {{ catalogStats.total }} 首，不推测补齐。</p>
+        <p>
+          公开目录《{{ catalogDocumentTitle }}》登记了 {{ catalogStats.total }} 首，
+          按目录次序保留原始书名与卷次；另外 {{ counts.total - catalogStats.total }} 首
+          来自我们自己的策展档案，不在公开目录里。第三卷的公开目录还没有拿到，
+          所以这里只到两卷，不推测补齐。
+        </p>
         <a :href="catalogDocumentUrl" target="_blank" rel="noopener noreferrer">在 GitHub 查看原始目录 ↗</a>
       </details>
     </section>
@@ -126,66 +151,66 @@ function rowFor(entry: (typeof catalogEntries)[number], index: number) {
         <input v-model="query" type="search" placeholder="例如：小老鼠上灯台、送别" autocomplete="off">
       </label>
       <div class="catalog-filter-row">
-        <div class="catalog-kinds" role="group" aria-label="按卷筛选">
+        <div class="catalog-kinds" role="group" aria-label="按能不能听筛选">
           <button
-            v-for="item in volumeFilters"
+            v-for="item in audibilityFilters"
             :key="item.value"
             type="button"
-            :aria-pressed="volume === item.value"
-            @click="volume = item.value"
+            :aria-pressed="audibility === item.value"
+            @click="audibility = item.value"
           >{{ item.label }}</button>
         </div>
-        <div class="catalog-kinds catalog-states" role="group" aria-label="按能不能听筛选">
+        <div class="catalog-kinds catalog-states" role="group" aria-label="按有没有词谱筛选">
           <button
-            v-for="item in availabilityFilters"
+            v-for="item in contentFilters"
             :key="item.value"
             type="button"
-            :aria-pressed="availability === item.value"
-            @click="availability = item.value"
+            :aria-pressed="content === item.value"
+            @click="content = item.value"
           >{{ item.label }}</button>
         </div>
       </div>
-      <p class="catalog-count" role="status" aria-live="polite">找到 {{ filteredEntries.length }} 首；当前第 {{ page }} / {{ totalPages }} 页。</p>
+      <p class="catalog-count" role="status" aria-live="polite">找到 {{ filtered.length }} 首；当前第 {{ page }} / {{ totalPages }} 页。</p>
     </section>
 
-    <section class="shell catalog-results" aria-label="目录作品">
+    <section class="shell catalog-results" aria-label="儿歌目录">
       <ul v-if="pageItems.length" class="catalog-list">
-        <li v-for="(entry, index) in pageItems" :key="entry.id" class="catalog-list__item">
-          <ClSongRow :song="rowFor(entry, index)">
-            <template #default />
-          </ClSongRow>
-          <div class="catalog-list__extra">
+        <li v-for="(song, index) in pageItems" :key="song.slug" class="catalog-list__item">
+          <ClSongRow
+            :song="{ ...song, no: firstIndex + index + 1 }"
+            :on-play="() => playSong(song.slug)"
+            :playing="isPlaying(song.slug)"
+          />
+          <div v-if="exitsFor(song.slug).links || exitsFor(song.slug).catalogId" class="catalog-list__extra">
             <RouterLink
-              v-if="catalogRecordings(entry).length"
-              :to="{ path: '/works', query: { work: catalogRecordings(entry)[0]!.id } }"
-            >去听 →</RouterLink>
-            <RouterLink
-              v-else-if="catalogAudioLinks(entry).length"
-              :to="{ path: '/music/sources', query: { q: entry.title } }"
+              v-if="exitsFor(song.slug).links"
+              :to="{ path: '/music/sources', query: { q: song.title } }"
             >去原站找 →</RouterLink>
-            <RouterLink
-              v-if="catalogSpecialtyWork(entry)"
-              :to="`/music/specialties/${catalogSpecialtyWork(entry)!.specialties[0] ?? 'childhood'}`"
-            >所属专题 →</RouterLink>
-            <a class="catalog-source" :href="catalogLineUrl(entry)" target="_blank" rel="noopener noreferrer">目录原文 ↗</a>
+            <a
+              v-if="exitsFor(song.slug).catalogId && catalogEntryById.get(exitsFor(song.slug).catalogId!)"
+              class="catalog-source"
+              :href="catalogLineUrl(catalogEntryById.get(exitsFor(song.slug).catalogId!)!)"
+              target="_blank"
+              rel="noopener noreferrer"
+            >目录原文 ↗</a>
           </div>
         </li>
       </ul>
       <div v-else class="catalog-empty" role="status">
         <h2>没有匹配的作品</h2>
-        <p>可以缩短关键词，或恢复全部卷与筛选。</p>
+        <p>可以缩短关键词，或恢复全部筛选。</p>
         <button type="button" @click="clearFilters">清空搜索与筛选</button>
       </div>
     </section>
 
-    <nav v-if="filteredEntries.length > PAGE_SIZE" class="shell catalog-pagination" aria-label="目录分页">
+    <nav v-if="filtered.length > PAGE_SIZE" class="shell catalog-pagination" aria-label="目录分页">
       <button type="button" :disabled="page === 1" @click="page -= 1">上一页</button>
       <button
         v-for="number in totalPages"
         :key="number"
         type="button"
         :aria-current="page === number ? 'page' : undefined"
-        :aria-label="`目录第 ${number} 页`"
+        :aria-label="`第 ${number} 页`"
         @click="page = number"
       >{{ number }}</button>
       <button type="button" :disabled="page === totalPages" @click="page += 1">下一页</button>
@@ -202,7 +227,6 @@ function rowFor(entry: (typeof catalogEntries)[number], index: number) {
 .catalog-hero h1 { margin-bottom: 12px; font-family: var(--serif); font-size: clamp(40px, 6vw, 62px); line-height: 1.15; }
 .catalog-lead { max-width: 780px; margin-bottom: 24px; font-size: 17px; line-height: 1.85; }
 .catalog-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
-/* 数字块也减轻：不用硬阴影，跟卡片走同一套轻边框 */
 .catalog-numbers div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1.5px solid color-mix(in srgb, var(--ink) 72%, transparent); background: var(--paper-light); }
 .catalog-numbers strong { font-family: var(--serif); font-size: 30px; line-height: 1.2; }
 .catalog-numbers span { font-size: 13px; font-weight: 800; color: var(--ink-soft); }
@@ -220,7 +244,7 @@ function rowFor(entry: (typeof catalogEntries)[number], index: number) {
 .catalog-states button { font-size: 13px; }
 .catalog-count { margin: 14px 0 0; font-weight: 800; }
 
-/* 目录改成列表：219 首歌一行一条，翻得动 */
+/* 目录就是一张歌单：一行一首，不做成卡片墙 */
 .catalog-list { margin: 0; padding: 0; list-style: none; }
 .catalog-list__item { position: relative; }
 .catalog-list__extra {
