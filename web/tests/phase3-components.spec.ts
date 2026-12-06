@@ -314,8 +314,7 @@ describe('ClSongConstellation', () => {
     expect(legend).toContain('童年的歌')
     expect(legend).toContain('大自然的歌')
     expect(legend).toContain('游戏与伙伴')
-    // 念白也是实心，所以图例不能只写「唱例」。
-    expect(legend).toContain('实心 = 可听（唱例或念白）')
+    expect(legend).toContain('实心 = 现在能听')
     expect(legend).not.toContain('仅目录')
   })
 })

@@ -450,7 +450,7 @@ watch(
       <h2 class="cl-constellation__title">儿歌星图</h2>
       <p class="cl-constellation__caption">
         共 {{ counts.total }} 首 · {{ counts.total }} 个节点 ·
-        可听 {{ counts.audible }} 首 · 有词谱 {{ counts.scored }} 首 · 暂不可听 {{ counts.catalog }} 首
+        可听 {{ counts.audible }} 首<template v-if="counts.scored"> · 有词谱 {{ counts.scored }} 首</template><template v-if="counts.catalog"> · 暂不可听 {{ counts.catalog }} 首</template>
       </p>
 
       <div class="cl-constellation__scroll">
@@ -551,23 +551,23 @@ watch(
       <ul class="cl-constellation__legend" aria-label="星图图例">
         <li class="cl-constellation__legend-group">
           <p class="cl-constellation__legend-title">可听性</p>
-          <p class="cl-constellation__legend-item">
-            <span class="cl-constellation__legend-dot is-solid" aria-hidden="true"></span>实心 = 可听（唱例或念白）
+          <p v-if="counts.audible" class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-solid" aria-hidden="true"></span>实心 = 现在能听
           </p>
-          <p class="cl-constellation__legend-item">
+          <p v-if="counts.scored" class="cl-constellation__legend-item">
             <span class="cl-constellation__legend-dot is-half" aria-hidden="true"></span>半实 = 有词谱
           </p>
-          <p class="cl-constellation__legend-item">
-            <span class="cl-constellation__legend-dot is-open" aria-hidden="true"></span>空心 = 无可交给读者的音频
+          <p v-if="counts.catalog" class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-open" aria-hidden="true"></span>空心 = 暂不可听
           </p>
         </li>
         <li class="cl-constellation__legend-group">
-          <p class="cl-constellation__legend-title">内容完整度</p>
-          <p class="cl-constellation__legend-item">
-            <span class="cl-constellation__legend-dot is-large is-open" aria-hidden="true"></span>半径 6px = 有专属插画
+          <p class="cl-constellation__legend-title">封面</p>
+          <p v-if="counts.withCover" class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-large is-open" aria-hidden="true"></span>大节点 = 有封面
           </p>
-          <p class="cl-constellation__legend-item">
-            <span class="cl-constellation__legend-dot is-small is-open" aria-hidden="true"></span>半径 4px = 仅书目
+          <p v-if="counts.withCover < counts.total" class="cl-constellation__legend-item">
+            <span class="cl-constellation__legend-dot is-small is-open" aria-hidden="true"></span>小节点 = 无封面
           </p>
         </li>
         <li class="cl-constellation__legend-group">
