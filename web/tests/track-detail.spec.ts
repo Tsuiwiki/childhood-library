@@ -33,7 +33,7 @@ describe('song detail playback integration', () => {
     const wrapper = await mountSong('CN-C01')
 
     expect(wrapper.find('.song-head h1').text()).toBe('让我们荡起双桨')
-    expect(wrapper.find('.song-cover img').attributes('src')).toBe('/song-assets/CN-C01-cover.svg')
+    expect(wrapper.find('.song-cover img').attributes('src')).toBe('/covers-redrawn/CN-C01.jpg')
     expect(wrapper.findAll('.song-lyrics__lines p')).toHaveLength(18)
     expect(wrapper.find('.song-score__scroll img').attributes('src')).toBe('/song-assets/CN-C01-score.svg')
     expect(wrapper.find('.song-sources').exists()).toBe(false)

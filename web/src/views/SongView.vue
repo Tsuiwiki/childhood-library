@@ -2,6 +2,7 @@
 import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
+import { redrawnCoverFor } from '@/research/redrawnCovers'
 import { assetUrl, externalUrl, type ResearchVersion } from '@/research/samples'
 import {
   playableSongs,
@@ -22,6 +23,11 @@ const song = computed<SongKnowledge | undefined>(() => {
   const match = songBySlug(slug.value)
   return match?.versions.length ? match : undefined
 })
+
+// 详情页与卡片共用重绘插画，避免从目录点进去又看到旧的几何封面。
+const redraw = computed(() => redrawnCoverFor(song.value?.specialtyId))
+const coverPath = computed(() => redraw.value?.cover ?? song.value?.cover)
+const coverAlt = computed(() => redraw.value?.coverAlt ?? song.value?.coverAlt ?? song.value?.title ?? '')
 
 const eraLine = computed(() => song.value ? readerEra(songEra(song.value)) : '')
 
@@ -90,8 +96,8 @@ watchEffect(() => {
       <RouterLink class="song-back" to="/music/catalog">← 全部童谣</RouterLink>
 
       <header class="song-head">
-        <figure v-if="song.cover" class="song-cover">
-          <img :src="assetUrl(song.cover)" :alt="song.coverAlt ?? song.title" width="800" height="600">
+        <figure v-if="coverPath" class="song-cover">
+          <img :src="assetUrl(coverPath)" :alt="coverAlt" width="800" height="600">
         </figure>
         <div class="song-head__text">
           <h1>{{ song.title }}</h1>
