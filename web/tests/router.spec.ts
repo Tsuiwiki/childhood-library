@@ -6,7 +6,6 @@ import HomeView from '../src/views/HomeView.vue'
 import WorksView from '../src/views/WorksView.vue'
 import LibraryIndexView from '../src/views/LibraryIndexView.vue'
 import MusicView from '../src/views/MusicView.vue'
-import AudioSourcesView from '../src/views/AudioSourcesView.vue'
 import CatalogView from '../src/views/CatalogView.vue'
 import FavoritesView from '../src/views/FavoritesView.vue'
 import ResearchHallView from '../src/views/ResearchHallView.vue'
@@ -39,10 +38,6 @@ describe('router', () => {
     await router.push('/music')
     expect(router.currentRoute.value.name).toBe('music')
     expect(router.currentRoute.value.matched[0]?.components?.default).toBe(MusicView)
-
-    await router.push('/music/sources')
-    expect(router.currentRoute.value.name).toBe('music-sources')
-    expect(router.currentRoute.value.matched[0]?.components?.default).toBe(AudioSourcesView)
 
     await router.push('/music/catalog')
     expect(router.currentRoute.value.name).toBe('music-catalog')
@@ -91,11 +86,12 @@ describe('router', () => {
   it('declares the frontend pages plus placeholder routes for unimplemented backend domains', () => {
     const router = createAppRouter(createMemoryHistory())
     const named = router.getRoutes().map((route) => route.name).filter(String)
-    // 14 个前台页面（含 /music/map 儿歌星图与 /favorites 我的收藏）+ 每个后端域各一条占位路由。
-    expect(named).toHaveLength(14 + DOMAIN_NAMES.length)
-    for (const name of ['works', 'library', 'music', 'music-sources', 'music-catalog', 'music-map', 'specialty', 'story', 'poetry', 'song', 'favorites']) {
+    // 13 个页面（含 /music/map 儿歌星图与 /favorites 我的收藏）+ 每个后端域各一条占位路由。
+    expect(named).toHaveLength(13 + DOMAIN_NAMES.length)
+    for (const name of ['works', 'library', 'music', 'music-catalog', 'music-map', 'specialty', 'story', 'poetry', 'song', 'favorites']) {
       expect(named).toContain(name)
     }
+    expect(named).not.toContain('music-sources')
     for (const domain of DOMAIN_NAMES) {
       if (domain !== 'catalog') expect(named).toContain(`domain-${domain}`)
     }
