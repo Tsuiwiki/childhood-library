@@ -1,11 +1,37 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import ClLibraryMap from '@/components/ClLibraryMap.vue'
+import ClSongCoverWall, { type CoverWallSong } from '@/components/ClSongCoverWall.vue'
 import { audioSourceLinks } from '@/research/audioLinks'
 import { catalogStats } from '@/research/catalog'
 import { documentUrl, researchDocuments } from '@/research/documents'
+import { allSongs, songEra } from '@/research/songKnowledge'
 import { specialtyCount, specialtyDefinitions, specialtyRecordingCount } from '@/research/specialties'
+import { songAudibility } from './songViewModel'
 
 const latestDocuments = researchDocuments.filter((document) => document.id.startsWith('songs-') && document.id !== 'songs-500')
+
+/**
+ * 封面墙只收**有封面**的歌 —— 封面墙是「我们画过的那些」的目录，不是全量书目。
+ * 没有封面的歌走书目那一侧，不在这张墙上出现占位卡。
+ */
+const coverWallSongs = computed<CoverWallSong[]>(() =>
+  allSongs
+    .filter((song) => Boolean(song.cover))
+    .map((song) => ({
+      slug: song.slug,
+      title: song.title,
+      cover: song.cover,
+      // 105 张里只有 CN-C01 嵌了原稿插画，其余是程序生成的几何小景 —— alt 说实话。
+      coverAlt:
+        song.slug === 'CN-C01' ? '《让我们荡起双桨》封面 · 原稿插画' : undefined,
+      status: songAudibility(song),
+      era: songEra(song),
+      region: song.regions[0],
+      specialty: song.specialties[0]?.name,
+      to: `/songs/${song.slug}`,
+    })),
+)
 
 const pillars = [
   { key: 'ROOT', name: '中国经典', count: '55 首', description: '创作儿歌、传统童谣、地方歌谣、诗词音乐等。', className: 'p-china' },
@@ -84,6 +110,14 @@ const pillars = [
       </div>
     </section>
 
+    <section class="shell cover-wall-section" aria-labelledby="cover-wall-title">
+      <div class="section-heading">
+        <h2 id="cover-wall-title">{{ coverWallSongs.length }} 首有封面的歌</h2>
+        <p>同一套剪贴簿小景，本站程序绘制。只有 CN-C01 一张是原稿插画，其余按构图簇打散排开 —— 同一套构图最多重复 14 次，摊开才不会「这张我见过」。</p>
+      </div>
+      <ClSongCoverWall :songs="coverWallSongs" />
+    </section>
+
     <section class="shell research-shelf" aria-label="研究与来源档案">
       <details>
         <summary>逐曲研究档案与馆藏边界 <span aria-hidden="true">＋</span></summary>
@@ -130,6 +164,7 @@ const pillars = [
 .pillar-card p { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
 .p-china .num, .p-china .kicker { color: var(--red); } .p-world .num, .p-world .kicker { color: var(--blue); } .p-original .num, .p-original .kicker { color: var(--green); } /* taste-skill-ignore: 保留原型支柱标签配色。 */
 .catalogue { padding-block: 24px 56px; }
+.cover-wall-section { padding-block: 24px 40px; }
 .catalogue-band { border: var(--line); background: var(--blue); box-shadow: var(--shadow); /* taste-skill-ignore: 保留原型支柱与目录横幅硬阴影。 */ color: var(--paper-light); padding: 32px; display: flex; align-items: center; gap: 26px; flex-wrap: wrap; }
 .copy { flex: 1 1 380px; }
 .catalogue-band h2 { font-family: var(--serif); font-size: 26px; font-weight: 900; margin-bottom: 8px; }

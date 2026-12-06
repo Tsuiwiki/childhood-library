@@ -86,8 +86,9 @@ describe('router', () => {
   it('declares the frontend pages plus placeholder routes for unimplemented backend domains', () => {
     const router = createAppRouter(createMemoryHistory())
     const named = router.getRoutes().map((route) => route.name).filter(String)
-    expect(named).toHaveLength(12 + DOMAIN_NAMES.length)
-    for (const name of ['works', 'library', 'music', 'music-sources', 'music-catalog', 'specialty', 'story', 'poetry', 'song']) {
+    // 13 个前台页面（含 /music/map 儿歌星图）+ 每个后端域各一条占位路由。
+    expect(named).toHaveLength(13 + DOMAIN_NAMES.length)
+    for (const name of ['works', 'library', 'music', 'music-sources', 'music-catalog', 'music-map', 'specialty', 'story', 'poetry', 'song']) {
       expect(named).toContain(name)
     }
     for (const domain of DOMAIN_NAMES) {

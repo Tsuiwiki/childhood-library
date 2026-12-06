@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import ClLibraryMap from '@/components/ClLibraryMap.vue'
 import {
   audioLinkBatches,
@@ -12,6 +13,12 @@ import {
 import { documentUrl } from '@/research/documents'
 
 const query = ref('')
+/**
+ * 这一页可能被单独挂起来测（没有装 router），所以 `useRoute()` 要防一手：
+ * 没有路由实例时它返回 undefined，`route.query` 会直接抛错。
+ * 有路由就跟着路由走，没有路由就退回读地址栏 —— 两种环境下行为一致。
+ */
+const route = useRoute()
 const kind = ref<'all' | AudioLinkKind>('all')
 const page = ref(1)
 const PAGE_SIZE = 12
@@ -32,9 +39,28 @@ const pageItems = computed(() => filteredLinks.value.slice((page.value - 1) * PA
 watch([query, kind], () => { page.value = 1 })
 watch(totalPages, (total) => { if (page.value > total) page.value = total })
 
-onMounted(() => {
-  query.value = new URLSearchParams(window.location.search).get('q') ?? ''
-})
+/**
+ * 查询词跟着路由走，而不是只在挂载时读一次 `window.location.search`。
+ *
+ * 站内跳转（命令面板跳到 /music/sources?q=xxx）不会重新触发 onMounted，
+ * 挂在 onMounted 里读的话，从站内跳过来查询词就不生效。
+ *
+ * 没有路由实例时（这一页被单独挂起来测），退回读地址栏 —— 那是页面刚打开
+ * 时唯一可能带着查询词的地方。
+ */
+watch(
+  () => route?.query?.q,
+  (value) => {
+    if (value !== undefined) {
+      query.value = typeof value === 'string' ? value : ''
+      return
+    }
+    if (typeof window !== 'undefined') {
+      query.value = new URLSearchParams(window.location.search).get('q') ?? ''
+    }
+  },
+  { immediate: true },
+)
 
 function clearFilters(): void {
   query.value = ''

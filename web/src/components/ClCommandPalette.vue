@@ -11,12 +11,20 @@ export interface PaletteItem {
   keywords?: string[]
   /** 目标路由，交给调用方决定如何跳转 */
   to?: string
+  /**
+   * 「去处」条目：不管输入了什么都在列表里。
+   *
+   * 这是为了「输入歌名 → 去原站找这歌」这条路：音源页入口如果被搜索词滤掉，
+   * 这条路就断了。所以去处类条目只排在命中项后面，不参与过滤。
+   */
+  alwaysVisible?: boolean
 }
 
 const props = defineProps<{ open: boolean; items: PaletteItem[] }>()
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'select', item: PaletteItem): void
+  /** 选中一条。第二个参数带上当前的查询词，调用方要跳到带搜索条件的页面时用得上。 */
+  (e: 'select', item: PaletteItem, query: string): void
 }>()
 
 const query = ref('')
@@ -36,6 +44,9 @@ let returnFocus: HTMLElement | null = null
 /**
  * 过滤 + 排序：标题前缀 > 标题包含 > 副标题/关键词包含，
  * 同档位保持原始顺序。
+ *
+ * `alwaysVisible` 的条目（「去处」）永远留在列表里，只是排在命中项后面 ——
+ * 输入歌名时也要能一键跳去原站找它。
  */
 const filtered = computed<PaletteItem[]>(() => {
   const keyword = query.value.trim().toLowerCase()
@@ -51,6 +62,7 @@ const filtered = computed<PaletteItem[]>(() => {
     else if (subtitle.includes(keyword) || keywords.some((word) => word.includes(keyword))) {
       hits.push({ item, score: 2, order })
     }
+    else if (item.alwaysVisible) hits.push({ item, score: 3, order })
   })
   hits.sort((a, b) => a.score - b.score || a.order - b.order)
   return hits.map((hit) => hit.item)
@@ -93,7 +105,7 @@ function syncActiveFocus(): void {
 
 function selectActive(): void {
   const item = filtered.value[activeIndex.value]
-  if (item) emit('select', item)
+  if (item) emit('select', item, query.value.trim())
 }
 
 /** Tab 在输入框与结果列表之间来回，列表本身可聚焦。 */
@@ -218,7 +230,7 @@ defineExpose({
           role="option"
           :aria-selected="index === activeIndex"
           :data-option-index="index"
-          @click="emit('select', item)"
+          @click="emit('select', item, query.trim())"
           @mousemove="activeIndex = index"
         >
           <span class="cl-palette__option-title">{{ item.title }}</span>

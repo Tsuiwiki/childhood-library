@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import ClAudioPlayer from '@/components/ClAudioPlayer.vue'
+import ClCommandPalette, { type PaletteItem } from '@/components/ClCommandPalette.vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
+import { allSongs } from '@/research/songKnowledge'
 
 const route = useRoute()
+const router = useRouter()
 const {
   selectedTrack,
   playlistPosition,
@@ -46,11 +49,93 @@ const navGroups: NavGroup[] = [
     title: '逛',
     items: [
       { label: '主题', to: '/music' },
+      { label: '歌曲星图', to: '/music/map' },
       { label: '资料', to: '/library' },
     ],
   },
 ]
 const archiveNav = { label: '研究资源库', to: '/research.html' }
+
+/* ---- 全局命令面板（⌘K / Ctrl+K）---- */
+
+/**
+ * 快捷键挂在布局层，不挂在面板里 —— 面板只管渲染与交互。
+ * 这样别处想接一个命令面板，也不会被迫带着一个全局监听器走。
+ */
+const paletteOpen = ref(false)
+const isMac = computed(
+  () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent),
+)
+const shortcutHint = computed(() => (isMac.value ? '⌘K' : 'Ctrl K'))
+
+const paletteItems = computed<PaletteItem[]>(() => [
+  {
+    id: 'dest-sources',
+    title: '儿歌音源链接',
+    subtitle: '外部录音与视频线索',
+    group: '去处',
+    to: '/music/sources',
+    keywords: ['音源', '链接', '录音线索', 'sources'],
+    // 输入了歌名也留着这一条 —— 「去原站找这首歌」这条路不能被搜索词切断。
+    alwaysVisible: true,
+  },
+  {
+    id: 'dest-catalog',
+    title: '百年儿歌目录',
+    subtitle: '目录登记的全部条目',
+    group: '去处',
+    to: '/music/catalog',
+    keywords: ['目录', '百年', 'catalog'],
+    alwaysVisible: true,
+  },
+  {
+    id: 'dest-map',
+    title: '儿歌星图',
+    subtitle: '按年代排开的一张图',
+    group: '去处',
+    to: '/music/map',
+    keywords: ['星图', '地图', '年代', 'map'],
+    alwaysVisible: true,
+  },
+  {
+    id: 'dest-works',
+    title: '已有研究录音',
+    subtitle: '本站可以听的版本',
+    group: '去处',
+    to: '/works',
+    keywords: ['听歌', '录音', 'works'],
+    alwaysVisible: true,
+  },
+  ...allSongs.map((song) => ({
+    id: song.slug,
+    title: song.title,
+    subtitle: song.specialties[0]?.name ?? song.regions[0],
+    group: '歌曲',
+    to: `/songs/${song.slug}`,
+    keywords: [...song.regions, ...song.types, ...song.specialties.map((item) => item.name)],
+  })),
+])
+
+function onGlobalKeydown(event: KeyboardEvent): void {
+  if (event.key.toLowerCase() !== 'k') return
+  if (!event.metaKey && !event.ctrlKey) return
+  event.preventDefault()
+  paletteOpen.value = true
+}
+
+onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
+
+function onPaletteSelect(item: PaletteItem, query: string): void {
+  paletteOpen.value = false
+  // 音源线索页把查询词一起带过去：站点内跳转不会重新触发那一页的
+  // onMounted，那边改成跟着 route.query 走，所以这里必须给 query。
+  if (item.id === 'dest-sources') {
+    void router.push({ path: '/music/sources', query: query ? { q: query } : {} })
+    return
+  }
+  if (item.to) void router.push(item.to)
+}
 
 watch(() => route.fullPath, () => { mobileOpen.value = false })
 </script>
@@ -69,6 +154,13 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
             <a :href="archiveNav.to">{{ archiveNav.label }} <span aria-hidden="true">↗</span></a>
           </span>
         </nav>
+        <button
+          class="palette-trigger"
+          type="button"
+          aria-haspopup="dialog"
+          :aria-label="`搜索儿歌（${shortcutHint}）`"
+          @click="paletteOpen = true"
+        ><span aria-hidden="true">⌕</span> 搜索 <kbd>{{ shortcutHint }}</kbd></button>
         <button
           class="menu-toggle"
           type="button"
@@ -109,6 +201,13 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
       @previous="previousTrack"
       @close="closePlayer"
     />
+
+    <ClCommandPalette
+      :open="paletteOpen"
+      :items="paletteItems"
+      @close="paletteOpen = false"
+      @select="onPaletteSelect"
+    />
   </div>
 </template>
 
@@ -127,6 +226,10 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
 .desktop-nav a, .mobile-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 11px; text-decoration: none; font-size: 15px; font-weight: 800; }
 .desktop-nav a:hover, .desktop-nav a.router-link-active, .mobile-nav a.router-link-active { text-decoration: underline 3px var(--red); text-underline-offset: 6px; }
 .menu-toggle { display: none; width: 48px; height: 48px; padding: 11px; border: var(--line); background: var(--yellow); box-shadow: 3px 3px 0 var(--ink); /* taste-skill-ignore: 保留原型移动菜单按钮硬阴影。 */ }
+/* 命令面板的入口：⌘K 谁也猜不到，所以页头给一个看得见的按钮。 */
+.palette-trigger { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 11px; border: 2px solid var(--ink); background: var(--paper-light); box-shadow: 3px 3px 0 var(--ink); /* taste-skill-ignore: 与移动菜单按钮同一条硬投影语言。 */ font: inherit; font-size: 14px; font-weight: 900; white-space: nowrap; }
+.palette-trigger:hover { translate: -1px -1px; box-shadow: 4px 4px 0 var(--ink); }
+.palette-trigger kbd { padding: 1px 5px; border: 1px solid var(--ink); background: var(--paper); font-family: var(--sans); font-size: 11px; font-weight: 900; }
 .menu-toggle span { display: block; width: 100%; height: 2px; margin: 4px 0; background: var(--ink); }
 /* Mobile: the menu is a directory, not a link dump. Each group gets a label
    and a two-column card grid, so eight destinations take four rows instead of
@@ -144,5 +247,6 @@ main { flex: 1; }
 .site-footer code { padding: 1px 5px; background: rgba(25, 25, 23, 0.08); }
 @media (max-width: 1080px) { .desktop-nav a { padding-inline: 8px; font-size: 14px; } }
 @media (max-width: 900px) { .desktop-nav { display: none; } .menu-toggle { display: block; } .header-inner { gap: 12px; } }
+@media (max-width: 560px) { .palette-trigger kbd { display: none; } .palette-trigger { padding-inline: 9px; } }
 @media (max-width: 640px) { .header-inner, .mobile-nav { width: min(calc(100% - 32px), 1240px); } .brand { font-size: 21px; } .brand small { font-size: 9px; } }
 </style>

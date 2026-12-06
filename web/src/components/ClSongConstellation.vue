@@ -6,8 +6,18 @@ export type StarStatus = 'audible' | 'scored' | 'catalog'
 export interface StarSong {
   slug: string
   title: string
-  /** 精确创作或出版年，可能缺 */
+  /**
+   * 落位年：确切创作年 → 年代档中点 → 卷年代中点。
+   * 缺省（undefined）= 年代不详，落独立的「年代待考」轨道。
+   */
   year?: number
+  /**
+   * 显示用的年代文字，原样用数据里的写法：「1955 年」「1980 年代」「1900—1948」。
+   *
+   * 这一栏不能省 —— 十年档一旦被当成确切年，界面上就会写出「1985 年」这种
+   * 数据里根本没有的年份。给了它，节点旁与 tooltip 都照抄原文。
+   */
+  yearLabel?: string
   /** 形如 '1900—1948' 的卷年代区间 */
   eraRange?: string
   /** 多个卷年代 */
@@ -51,14 +61,19 @@ const RADIUS_BOOK_ONLY = 4  // 仅书目
  *   年代待考：sqrt(240×544/101)  = 35.95
  * 按「每节点摊到的面积」折算成边长，恰好是 43 / 38 / 36。
  *
- * 真按 36px 去排，年代待考轨道（240×544，要塞 101 首）会排成 5 列 × 21 行，
- * 纵向间距塌到 464/21 = 22.00px —— **低于 24×24 命中区，命中区互相重叠**。
- * 逐档试下来，30px 恰好是这条轨道能拿到的**最大**实际间距：
- *   目标 30px → 7 列 15 行 → Δy 30.00px  ✓（15×30 = 450 ≤ 464 可用高）
- *   目标 36px → 5 列 21 行 → Δy 22.00px  ✗ 命中区重叠
- *   目标 38px → 5 列 21 行 → Δy 22.00px  ✗
- *   目标 43px → 4 列 26 行 → Δy 18.00px  ✗
- * 换句话说 30px 不是妥协，是这条轨道在 24px 命中区约束下的最优解。
+ * 真按 36px 去排会怎样？拿年代待考轨道试算（宽 240px、可用宽 212px、
+ * 可用高 464px、按显示口径 94 首）：
+ *   30px → 7 列 × 14 行 → Δy 30.00px ✓（14×30 = 420 ≤ 464）
+ *   36px → 5 列 × 19 行 → Δy = 464/19 = 24.42px ← 命中区只剩 0.42px（贴死）
+ *   38px → 同 5 列 × 19 行 → 24.42px
+ *   43px → 4 列 × 24 行 → Δy 19.33px ✗ 命中区重叠
+ * 所以 36px 的问题不是「立刻重叠」，而是**贴死**：24×24 的命中区只剩
+ * 0.42px 余量，手指点不准；而且这一段会掉到 5 列，跟其余三段的
+ * 7 / 14 / 7 列不齐。
+ *
+ * 30px 是「命中区留 6px 余量 + 四段列数同律」的唯一解：按显示口径实排
+ * （140 / 5 / 80 / 94 首），四段 Δy 全部 = 30.00px，Δx 分别是
+ * 30.29 / 30.00 / 30.57 / 31.57px。
  */
 const NODE_SPACING = 30
 
@@ -67,12 +82,15 @@ type SegmentId = 'unknown' | 'early' | 'gap' | 'late'
 /**
  * 分段：段宽固定，点距自适应。
  * 年代待考是独立轨道（规范 v1.1 L260-261「位置不代表年代」），不是「落最后一个区间末端」。
+ *
+ * 副标题按规范 v1.3 §02 的口径写成「尚未成卷 · 5 首」「140 首」这种带数量的
+ * 样子 —— 段宽与节点数都会随数据变，写死数字就会变成一句假话。
  */
-const SEGMENT_DEFS: { id: SegmentId; label: string; note: string; width: number }[] = [
-  { id: 'unknown', label: '年代待考', note: '位置不代表年代', width: 240 },
-  { id: 'early', label: '1900—1948', note: '', width: 470 },
-  { id: 'gap', label: '1949—1999', note: '尚未成卷', width: 88 },
-  { id: 'late', label: '2000—2015', note: '', width: 242 },
+const SEGMENT_DEFS: { id: SegmentId; label: string; note: (count: number) => string; width: number }[] = [
+  { id: 'unknown', label: '年代待考', note: (count) => `位置不代表年代 · ${count} 首`, width: 240 },
+  { id: 'early', label: '1900—1948', note: (count) => `${count} 首`, width: 470 },
+  { id: 'gap', label: '1949—1999', note: (count) => `尚未成卷 · ${count} 首`, width: 88 },
+  { id: 'late', label: '2000—2015', note: (count) => `${count} 首`, width: 242 },
 ]
 
 /**
@@ -132,6 +150,7 @@ interface Node {
 interface Segment {
   id: SegmentId
   label: string
+  /** 段副标题，已经带上这一段的节点数 */
   note: string
   x: number
   width: number
@@ -173,9 +192,11 @@ const model = computed<{ segments: Segment[]; counts: Record<string, number>; co
   }
 
   props.songs.forEach((song, order) => {
-    const exactYear = typeof song.year === 'number' && Number.isFinite(song.year) ? song.year : null
+    // 落位年：父组件按显示口径给（确切年 → 年代档 → 卷年代）。缺了才退回
+    // 卷年代中点，跟不上就让这一首落年代待考轨道。
+    const placementYear = typeof song.year === 'number' && Number.isFinite(song.year) ? song.year : null
     const era = parseEra(song.eraRange) ?? parseEra(song.eras?.[0])
-    const year = exactYear !== null ? exactYear : era ? Math.round((era.start + era.end) / 2) : null
+    const year = placementYear !== null ? placementYear : era ? Math.round((era.start + era.end) / 2) : null
     const segment: SegmentId = year === null ? 'unknown' : segmentFor(year)
 
     counts.total += 1
@@ -195,8 +216,16 @@ const model = computed<{ segments: Segment[]; counts: Record<string, number>; co
     const radius = song.hasCover ? RADIUS_WITH_COVER : RADIUS_BOOK_ONLY
     const solid = song.status === 'audible'
     const half = song.status === 'scored'
-    const eraLabel = exactYear !== null ? `${exactYear} 年` : era ? era.text : '年代待考'
-    const statusLabel = STATUS_LABELS[song.status] ?? '仅目录'
+    // 年代文字：父组件给了 `yearLabel` 就照抄它 —— 「1980 年代」不能被写成
+    // 「1985 年」（那是十年档的中点，数据里从来没有这个年份）。
+    const eraLabel = song.yearLabel?.trim()
+      ? song.yearLabel.trim()
+      : placementYear !== null
+        ? `${placementYear} 年`
+        : era
+          ? era.text
+          : '年代待考'
+    const statusLabel = STATUS_LABELS[song.status] ?? '暂不可听'
 
     buckets[segment].push({
       order,
@@ -247,7 +276,7 @@ const model = computed<{ segments: Segment[]; counts: Record<string, number>; co
       }
     })
 
-    segments.push({ ...def, x: offset, count, cols, rows, nodes })
+    segments.push({ ...def, note: def.note(count), x: offset, count, cols, rows, nodes })
     offset += def.width
   }
 
@@ -457,7 +486,7 @@ watch(
               class="cl-constellation__zone-note"
               :x="segment.x + ZONE_PAD"
               y="40"
-            >{{ segment.note || `${segment.count} 首` }}</text>
+            >{{ segment.note }}</text>
           </svg>
 
           <!-- 节点本体：HTML 承载，漫游 tabindex；当前项用 aria-selected 标记，
@@ -558,8 +587,7 @@ watch(
             <template v-else>{{ segment.label }}（{{ segment.count }} 首）</template>
           </p>
           <p class="cl-constellation__legend-item is-note">纵向位置仅用于排布，不代表含义</p>
-        </li>
-      </ul>
+        </li>      </ul>
     </div>
 
     <!-- 窄屏不渲染星图，改分段列表 -->

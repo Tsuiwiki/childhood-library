@@ -41,7 +41,7 @@ describe('header navigation plan', () => {
       '音源线索',
     ])
     expect(groups[1].findAll('a').map((link) => link.text())).toEqual(['故事', '诗词'])
-    expect(groups[2].findAll('a').map((link) => link.text())).toEqual(['主题', '资料'])
+    expect(groups[2].findAll('a').map((link) => link.text())).toEqual(['主题', '歌曲星图', '资料'])
     wrapper.unmount()
   })
 
@@ -55,6 +55,7 @@ describe('header navigation plan', () => {
       '/story',
       '/poetry',
       '/music',
+      '/music/map',
       '/library',
     ]) {
       expect(hrefs).toContain(href)
@@ -92,7 +93,7 @@ describe('header navigation plan', () => {
     expect(grids).toHaveLength(3)
     expect(grids[0].findAll('a')).toHaveLength(3)
     expect(grids[1].findAll('a')).toHaveLength(2)
-    expect(grids[2].findAll('a')).toHaveLength(2)
+    expect(grids[2].findAll('a')).toHaveLength(3)
     expect(menu.find('.nav-group--archive a').attributes('href')).toBe('/research.html')
     wrapper.unmount()
   })
