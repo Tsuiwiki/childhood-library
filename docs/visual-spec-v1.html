@@ -117,6 +117,8 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .legend__i{display:flex;align-items:center;gap:8px;color:var(--night-text);font-size:14px}
 .legend__i svg{flex:0 0 auto}
 .nodematrix{display:grid;grid-template-columns:repeat(4,auto);gap:10px 22px;align-items:center;margin:0 0 6px}
+.panel-note{color:var(--night-text-2);font-size:13px;line-height:1.7;margin:12px 0 0}
+.panel-note b{color:var(--night-text)}
 .nodematrix .lab{color:var(--night-text-2);font-size:13px}
 .stroke-cmp{display:flex;gap:26px;align-items:flex-end;flex-wrap:wrap;
   border-top:1px solid var(--night-line);padding-top:14px;margin:18px 0 0}
@@ -142,7 +144,7 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .zone--a{width:470px;flex:0 0 470px}
 .zone--gap{width:88px;flex:0 0 88px;background:var(--night-gap);border:1px solid var(--night-line);
   display:flex;align-items:center;justify-content:center}
-.zone--c{width:210px;flex:0 0 210px}
+.zone--c{width:242px;flex:0 0 242px}
 .zone__t{color:var(--night-text);font-size:13px;margin:0 0 2px}
 .zone__s{color:var(--night-text-2);font-size:12px}
 .zone--gap span{color:var(--night-text-2);font-size:12px;text-align:center;line-height:1.4}
@@ -174,8 +176,8 @@ ul{margin:0;padding:0;list-style:none}
 <div class="wrap">
 
 <header>
-  <h1>童年书房 · 视觉规范 v1.2</h1>
-  <p class="sub">一页速查 —— 这里的每个令牌值与组件样式，就是 Phase 3 实现应采用的值。改这里 = 改实现，不要两边各改一套。<br>v1.2 新增 <b>06 封面体系</b>：对 <code>design-demos/song-assets/</code> 105 张封面逐张解剖后的实测结论，以及由此产生的 8 条硬规则。</p>
+  <h1>童年书房 · 视觉规范 v1.3</h1>
+  <p class="sub">一页速查 —— 这里的每个令牌值与组件样式，就是 Phase 3 实现应采用的值。改这里 = 改实现，不要两边各改一套。<br>v1.2 新增 <b>06 封面体系</b>：对 <code>design-demos/song-assets/</code> 105 张封面逐张解剖后的实测结论，以及由此产生的 8 条硬规则。<br>v1.3 改三处数字口径与一条红线：<b>1949—1999 空档带实有 5 首</b>（原写「尚未采集 · 0 首」是假的）、<b>星图分段改用显示口径 140 + 5 + 80 + 94</b>、<b>最小中心距 30px</b>（旧写的 43 / 38 / 36 是密度值，不是中心距），<b>红线 7 改写</b>（墙上点标保留，与星图共用同一套三态符号）。</p>
 </header>
 
 <!-- ══════════════ 1 · 令牌 ══════════════ -->
@@ -270,20 +272,21 @@ ul{margin:0;padding:0;list-style:none}
     <div class="zones">
       <div class="zone zone--rail rail">
         <p class="zone__t">年代待考</p>
-        <p class="zone__s">位置不代表年代 · 101 首</p>
+        <p class="zone__s">位置不代表年代 · 94 首</p>
       </div>
       <div class="zone zone--a">
         <p class="zone__t">1900—1948</p>
-        <p class="zone__s">138 首</p>
+        <p class="zone__s">140 首</p>
       </div>
       <div class="zone zone--gap">
-        <span>1949–1999<br>· 尚未采集</span>
+        <span>1949–1999<br>· 尚未成卷<br>· 5 首</span>
       </div>
       <div class="zone zone--c">
         <p class="zone__t">2000—2015</p>
         <p class="zone__s">80 首</p>
       </div>
     </div>
+    <p class="panel-note">1949—1999 这一带<b>目录里没有成卷</b>（没有书目条目），但<b>实有 5 首</b>歌落在这一段 —— 年份全部有据，不是推测：<b>CN-C01 让我们荡起双桨 1955</b>（目录亮点表「1955年电影歌曲」）、<b>CN-N03 小毛驴 1960</b>、<b>CN-C09 小螺号 1980 年代</b>（十年档，不是确切年）、<b>CN-N01 数鸭子 1983</b>、<b>CN-N05 虫儿飞 1998</b>（后三首的年份出自策展 note）。<b>旧版这里写「尚未采集 · 0 首」是假的</b> —— 读者会以为这 5 首不存在。</p>
 
     <div class="legend">
       <div>
@@ -310,11 +313,12 @@ ul{margin:0;padding:0;list-style:none}
       </div>
       <div>
         <p class="legend__t">年代</p>
-        <div class="legend__i">1900—1948（138 首）</div>
-        <div class="legend__i">1949–1999 尚未采集（0 首）</div>
+        <div class="legend__i">1900—1948（140 首）</div>
+        <div class="legend__i">1949—1999 尚未成卷（5 首）</div>
         <div class="legend__i">2000—2015（80 首）</div>
-        <div class="legend__i">年代待考（101 首）</div>
+        <div class="legend__i">年代待考（94 首）</div>
         <div class="legend__i" style="color:var(--night-text-2)">纵向位置仅用于排布，不代表含义</div>
+        <div class="legend__i" style="color:var(--night-text-2)">显示口径 140 + 5 + 80 + 94；卷年代口径 138 + 80 + 101（见参数表「年代分段判定」）</div>
       </div>
     </div>
   </div>
@@ -327,8 +331,9 @@ ul{margin:0;padding:0;list-style:none}
       <tr><td>半径</td><td class="num">6px / 4px</td><td><b>6 ⟺ 有封面；4 ⟺ 无封面</b>。实现上判「有没有 cover」，不查 state.id。<b>「有封面」不等于「有专属插画」</b> —— 105 张封面是 28 套程序化模板，见 05 节</td></tr>
       <tr><td>命中区</td><td class="num">24×24</td><td>透明矩形，不用 circle</td></tr>
       <tr><td>焦点环</td><td class="num">outline 2px #f1bd32 / offset 2px</td><td>CSS outline（HTML 元素全浏览器一致），不位移</td></tr>
-      <tr><td>最小中心距</td><td class="num">30px（受年代待考轨道 101 首容量约束）</td><td><b>不是抄错，也不是妥协</b>：v1.1 写的「≈36px，三段实测 43 / 38 / 36px」其实是<b>密度</b> —— 那三个数等于 <code>sqrt(段面积 / 该段节点数)</code>（470×544/138 → 43.04，210×544/80 → 37.79，240×544/101 → 35.95），是「每节点摊到的面积」折算成的边长，<b>不是实测中心距</b>。真按 36px 排，年代待考轨道（240×544，要塞 101 首）会排成 5 列 × 21 行，纵向间距塌到 <code>464/21 = 22.00px</code> —— <b>低于 24×24 命中区，命中区互相重叠</b>。逐档试下来 30px 是这条轨道在命中区约束下的<b>最大</b>可行间距（7 列 15 行 → Δy 30.00px，15×30 = 450 ≤ 464 可用高）。36 / 38 / 43 全部不可行</td></tr>
-      <tr><td>年代待考轨道</td><td class="num">独立轨道，240px</td><td><b>不是「落最后一个区间末端」</b>。位置不代表年代 —— 它是「年代不详」的独立一段，轴外、点线、无填充，与年代轴上的两段靠形态区分</td></tr>
+      <tr><td>最小中心距</td><td class="num">30px</td><td><b>不是抄错，也不是妥协</b>：v1.1 写的「≈36px，三段实测 43 / 38 / 36px」其实是<b>密度</b> —— 那三个数等于 <code>sqrt(段面积 ÷ 该段节点数)</code>（470×544/138 → 43.04，210×544/80 → 37.79，240×544/101 → 35.95），是「每节点摊到的面积」折算成的边长，<b>不是实测中心距</b>。<br>按显示口径实排（140 / 5 / 80 / 94 首），四段<b>Δy 全部 = 30.00px</b>，Δx 分别是 30.29 / 30.00 / 30.57 / 31.57px，命中区 24×24 <b>余量 6px</b>。<br>逐档试算（年代待考轨道：宽 240px、可用宽 212、可用高 464、94 首）：<b>30px</b> → 7 列 × 14 行 → Δy 30.00px（14×30 = 420 ≤ 464）✓；<b>36px</b> → 5 列 × 19 行 → Δy = <code>464/19 = 24.42px</code>，命中区只剩 <b>0.42px</b>（等于贴死），且该段掉到 5 列、与其余段的 7 / 14 / 7 列不齐；<b>38px</b> → 同 5 列 × 19 行 → 24.42px；<b>43px</b> → 4 列 × 24 行 → Δy 19.33px ✗ <b>命中区重叠</b>。<b>30px 是「命中区留 6px 余量 + 四段列数同律」的唯一解</b></td></tr>
+      <tr><td>年代待考轨道</td><td class="num">独立轨道，240px</td><td><b>不是「落最后一个区间末端」</b>。位置不代表年代 —— 它是「年代不详」的独立一段，轴外、点线、无填充，与年代轴上的两段靠形态区分。<b>显示口径 94 首</b>（卷年代口径 101 首，差 7 首是有确切年 / 年代档的歌）</td></tr>
+      <tr><td>年代分段判定</td><td class="num">确切年 → 年代段<br>卷年代 → 年代段<br>两者皆无 → 年代待考</td><td>判定顺序与 <code>songEra()</code> 一致：<b>确切创作年优先</b>（目录亮点表 <code>clue.year</code> → 策展 note 里的年），落到对应年代段；没有确切年才用<b>卷年代</b>（第一卷 1900—1948 / 第四卷 2000—2015）；两者都没有 → <b>年代待考轨道</b>。<br>因此有<b>两套必须分开的口径</b>：<b>卷年代口径 <code>138 + 80 + 101 = 319</code></b>（透视表 <code>era_segment</code> 列，看的是目录归属）与<b>显示口径 <code>140 + 5 + 80 + 94 = 319</code></b>（星图分段，看的是读者能看到的年代）。差 7 首：5 首有确切年落进 1949—1999 空档带、2 首落回 1900—1948。<br><b>两个口径都对，但页面上出现的是显示口径。</b></td></tr>
       <tr><td>绘图区</td><td class="num">1040 × 544（+48 轴标签）</td><td>段宽固定、点距自适应，节点数不写死</td></tr>
       <tr><td>断点</td><td class="num">≥1200 / 768–1199 / &lt;768</td><td>两栏 / 横向滚动不缩放 / 不渲染星图，改分段列表</td></tr>
     </tbody>
@@ -423,7 +428,7 @@ ul{margin:0;padding:0;list-style:none}
       <tr><td>专题标识</td><td><b>12px 纯文字 <code>--ink-soft</code>，前置 2px × 14px <code>--ink</code> 墨色细竖条</b>，两种卡片位置必须一致。<b>不用彩色</b> —— 封面的 accent 已经占满卡面上唯一的彩色图形通道，再用专题色就是一张卡两种颜色语义。专题色只在星图面板作节点描边色</td></tr>
       <tr><td>状态徽标</td><td>可听 = 墨底 <code>#191917</code> + 字 <code>#fffaf0</code>；待补 = 透明 + <code>2px dashed #191917</code> + 墨字。12px / 18px 行高 / padding 2px 8px / 圆角 0 / 前置无图标</td></tr>
       <tr><td>主按钮</td><td>min-height 44px，3px 墨边 + 4px 硬投影。可听用 <code>#f1bd32</code> 底、念白用 <code>#2858b8</code> 底米白字、按压 <code>#46612b</code></td></tr>
-      <tr><td>按钮样式由 shape 派生</td><td><code>full → .btn--play</code> 黄底 <code>#f1bd32</code>　｜　<code>half → .btn--spoken</code> 蓝底 <code>#2858b8</code> + 米白字　｜　<code>empty → .btn</code> 纸面底。<b>只有前两种用高对比按钮</b> —— 105 张卡里 <b>25 张唱例（黄底 .btn--play）、3 张念白（蓝底 .btn--spoken）、77 张纸面底 .btn</b>（8 张有词谱 + 69 张待采集）。<b>77 张卡点不响</b>（8 + 69）；黄色只落在 25 张卡上，是稀缺信号，不是默认</td></tr>
+      <tr><td>按钮样式由 buttonTone 派生</td><td><code>play → .btn--play</code> 黄底 <code>#f1bd32</code>　｜　<code>spoken → .btn--spoken</code> 蓝底 <code>#2858b8</code> + 米白字　｜　<code>plain → .btn</code> 纸面底。<b>只有前两种用高对比按钮</b> —— 105 张卡里 <b>25 张唱例（黄底 .btn--play）、3 张念白（蓝底 .btn--spoken）、77 张纸面底 .btn</b>（8 张有词谱 + 69 张待采集）。<b>77 张卡点不响</b>（8 + 69）；黄色只落在 25 张卡上，是稀缺信号，不是默认<br><b>按钮轴与图形轴是两个字段，不许互相取值</b>：按钮读 <code>SONG_STATES[id].buttonTone</code>（<code>play</code> / <code>spoken</code> / <code>plain</code>，直接写进状态表），图形读 <code>SONG_STATES[id].shape</code>（<code>solid</code> / <code>half</code> / <code>open</code>）。两者不再共用一套词，详见 <code>docs/SONG_STATE.md</code> §4.1</td></tr>
       <tr><td>网格</td><td>4/3/1 列，gap 24px，<code>align-items: stretch</code>；藏书签 flex column，底部条 <code>margin-top: auto</code> 贴底</td></tr>
       <tr><td>目录状态卡 kicker（<code>ClCard</code>）</td><td>文字 <b><code>--ink-soft</code></b>，12px / 900 / <code>letter-spacing: .1em</code>。背景是 <code>--paper-light</code> → 实测 <b>8.80:1</b>（同一色在 <code>--paper</code> 上是 7.84:1，两个底色不要混用）。<b>禁止用 tone 上色</b>：五个 tone 在 <code>--paper-light</code> 上分别是红 3.74 / 绿 3.37 / 蓝 6.35 / 棕 5.31 / <b>黄 1.67</b> —— 12px 正文全部不达 AA</td></tr>
       <tr><td>目录状态卡 tone 条</td><td><code>box-shadow: inset 4px 0 0 var(--tone), 5px 5px 0 var(--ink)</code>。不占布局、不改 3px 墨边语言，色条贴左边框内侧。<b>色条是装饰，不承载语义</b>（分类信息由 kicker 文字承担），因此不适用 1.4.11 的 3:1。<b>已知取舍：黄色 1.67:1 在纸面上几乎看不见</b> —— 若将来要把 tone 升级为<b>语义分类色</b>，必须换成 <code>--spec-*</code> 八档纸面色（4.60–7.12:1），<b>不能继续用品牌原色</b></td></tr>
@@ -448,7 +453,8 @@ ul{margin:0;padding:0;list-style:none}
 319 首 = 218 有目录条目 + 101 无目录条目
 218 首 = 214 仅书目   + 4 既有目录又有封面
 219 条目录条目 = 218 首 + 1（催眠歌在 V1 占两条：V1-100 / V1-101）
-138 + 80 + 101 = 319
+138 + 80 + 101 = 319          ← 卷年代口径（目录归属，透视表 era_segment 列）
+140 + 5 + 80 + 94 = 319       ← 显示口径（星图分段，确切年优先；页面上用这一套）
 
 状态分布 = { 1: 25, 2: 3, 3: 8, 6: 208, 7: 6, 8: 69 }   合计 319
   封面 × 状态：105 = 25 + 3 + 8 + 69   214 = 208 + 6
@@ -456,7 +462,7 @@ ul{margin:0;padding:0;list-style:none}
 
 封面墙三格：105 = 28（可听）+ 8（有词谱）+ 69（待采集）    ← 第三格不许写「仅目录」
 星图三格  ：319 = 28（可听）+ 8（有词谱）+ 283（暂不可听）  ← 第三格不许写「仅目录」</pre>
-  <p class="note" style="margin-top:0">六组等式全部闭合，<b>建议原样写进 <code>docs/UI_DESIGN.md</code> §6.3 的数字口径节</b>，它是全站唯一真相。逐行透视见 <code>docs/research/SONG_UNIVERSE_PIVOT.csv</code>（319 行 + 表头）。138 / 80 / 101 与 lyrics / score（各 14 首）是<b>并列</b>关系，不是推导关系。<br><br>⚠️ <b>两个 77 数值相同、成员完全不同。</b>本节的 77 = 105 − 28 = 态 3 的 8 + 态 8 的 69（105 张封面卡里点不响的那些）；<code>docs/UI_DESIGN.md</code> §6.3.1 里 319 有而 272 没有的差集也是 77 首（其中 30 首按 id 其实有录音）。<b>数字撞了更要说清是哪一个。</b></p>
+  <p class="note" style="margin-top:0">六组等式全部闭合，<b>建议原样写进 <code>docs/UI_DESIGN.md</code> §6.3 的数字口径节</b>，它是全站唯一真相。逐行透视见 <code>docs/research/SONG_UNIVERSE_PIVOT.csv</code>（319 行 + 表头）。138 / 80 / 101 与 lyrics / score（各 14 首）是<b>并列</b>关系，不是推导关系。<br><br>⚠️ <b>年代有两套口径，页面上出现的是显示口径。</b>卷年代口径 <code>138 + 80 + 101</code> 看的是<b>目录归属</b>（第一卷 1900—1948 / 第四卷 2000—2015 / 没有书目条目），也是透视表 <code>era_segment</code> 列的值；显示口径 <code>140 + 5 + 80 + 94</code> 看的是<b>读者能看到的年代</b> —— 确切创作年优先，8 首有确切年 / 年代档的歌因此离开「年代待考」：<b>5 首落进 1949—1999 空档带</b>（那一带实有 5 首，不是 0 首）、2 首落回 1900—1948。两个口径都等于 319，<b>不要互相替换</b>，详见 02 节参数表「年代分段判定」。<br><br>⚠️ <b>两个 77 数值相同、成员完全不同。</b>本节的 77 = 105 − 28 = 态 3 的 8 + 态 8 的 69（105 张封面卡里点不响的那些）；<code>docs/UI_DESIGN.md</code> §6.3.1 里 319 有而 272 没有的差集也是 77 首（其中 30 首按 id 其实有录音）。<b>数字撞了更要说清是哪一个。</b></p>
 </section>
 
 <!-- ══════════════ 5 · 封面体系 ══════════════ -->
@@ -506,7 +512,7 @@ ul{margin:0;padding:0;list-style:none}
       <tr><td class="num">4</td><td>诚实文案</td><td>区段标题写「105 首有封面的歌 / 同一套剪贴簿小景，本站程序绘制」，<b>不写「我们画过的」「手绘」「一歌一画」</b>。卡内不逐张标注（104 张免责声明会变成噪音），只在<b>区段层说一次</b>。详情页 figcaption 改为「童年书房程序绘制的主题小景封面」，CN-C01 例外</td></tr>
       <tr><td class="num">5</td><td>accent 不作分类色</td><td>封面里那 5 种品牌原色没有图例、没有含义、一首歌拿哪色取决于构图而非题材 → <b>不做分类、不设图例、不参与任何筛选</b>。分类靠专题筛选器</td></tr>
       <tr><td class="num">6</td><td>封面墙只收有封面的歌</td><td><b>105 首，不多不少</b>。无封面的 214 首走藏书签列表，<b>不在封面墙里出现「＋待采集」占位卡</b>（105 封面 ↔ 105 策展档案是同一集合，没有「计划内要画还没画」的插画）</td></tr>
-      <tr><td class="num">7</td><td>墙上保留状态点，符号与星图统一</td><td>封面墙<b>保留</b>状态点，但<b>「有词谱」从「空心圈」改为「半实 45%」</b>，与星图同一套投影：<b>实心 = 可听（唱例或念白）｜半实 = 有词有谱｜空心 = 无可交给读者的音频</b>。这是 8 态词表的一个投影，投影表见 <code>docs/SONG_STATE.md</code> §5。<b>不要在墙上另画第三套状态语言</b>（曾出现「实心=可听 / 空心=有词谱 / 无点=仅目录」三套并存）<br><br>⚠️ <b>第三格的词在两处不一样，不许统一</b>：封面墙（105 首）第三格 = <b>69 首全部是态 8「需新采集」</b>（态 6 在墙上 0 首）→ 词是<b>「待采集」</b>；星图（全量 319）第三格 = 283 首（态 6 的 208 + 态 7 的 6 + 态 8 的 69），其中 6 首有线索 → 词是<b>「暂不可听」</b>。<b>两处都不许写「仅目录」</b> —— 那个词只在书目卡 / 藏书签语境里成立。依据见 <code>docs/SONG_STATE.md</code> §5.1</td></tr>
+      <tr><td class="num">7</td><td>墙上保留状态点，符号与星图统一</td><td>封面墙<b>保留</b>状态点，但<b>「有词谱」从「空心圈」改为「半实 45%」</b>，与星图同一套投影：<b>实心 = 可听（唱例或念白）｜半实 = 有词有谱｜空心 = 无可交给读者的音频</b>。这是 8 态词表的一个投影，投影表见 <code>docs/SONG_STATE.md</code> §5。<b>不要在墙上另画第三套状态语言</b>（曾出现「实心=可听 / 空心=有词谱 / 无点=仅目录」三套并存）<br><br>⚠️ <b>第三格的词在两处不一样，不许统一</b>：封面墙（105 首）第三格 = <b>69 首全部是态 8「需新采集」</b>（态 6 在墙上 0 首）→ 词是<b>「待采集」</b>；星图（全量 319）第三格 = 283 首（态 6 的 208 + 态 7 的 6 + 态 8 的 69），其中 6 首有线索 → 词是<b>「暂不可听」</b>。<b>两处都不许写「仅目录」</b> —— 那个词只在书目卡 / 藏书签语境里成立。依据见 <code>docs/SONG_STATE.md</code> §5.1<br><br>⚠️ <b>这条改写过</b>：Phase 1 方向稿里的「红线 7」写的是<b>「墙上不画可听性点标」</b>，理由是「76/105 不可听」与「点标 = 坏点标记」。两个前提都已作废（真实分布见 §06 的「原红线 7（改写）」一条）—— <b>点标保留</b>，它画的是采集状态，不是坏点。</td></tr>
       <tr><td class="num">8</td><td>资产路径</td><td>105 张封面 + 14 份乐谱必须落在站点根 <code>/song-assets/…</code>。实现：<code>web/scripts/sync-song-assets.mjs</code> 在 <code>predev</code> / <code>prebuild</code> 把 <code>design-demos/song-assets/</code> 的 SVG 同步到 <code>web/public/song-assets/</code>（Vite 静态目录原样进 <code>dist/</code>）。<b>实测：源目录 133 个文件 → 同步后 119 个 SVG</b>（105 封面 + 14 乐谱）；14 个 <code>.musicxml</code> 是谱源文本，不进站点。脚本幂等、只同步顶层 SVG、清掉目标目录的陈旧副本；<b>源目录缺失或为空 → 直接报错退出</b>（静默跳过 = 把 404 藏回构建里）。<code>design-demos/</code> 仍是只读设计资产，<b>构建不读它</b></td></tr>
     </tbody>
   </table>
@@ -523,20 +529,22 @@ ul{margin:0;padding:0;list-style:none}
 
 <!-- ══════════════ 6 · 红线 ══════════════ -->
 <section>
-  <h2><span class="no">06</span>四条不能破的红线</h2>
+  <h2><span class="no">06</span>不能破的红线</h2>
+  <p class="note">前四条任何实现都不能破。第五条是 Phase 1 方向稿里的「红线 7」，本轮按实测数据改写 —— <b>改写理由写在条目里，原表述已作废</b>。</p>
   <div class="redline">
     <ul>
       <li><b>1 · 金色不能出夜面板。</b><code>#f1bd32</code> 在纸底只有 1.49:1 —— 全站焦点环继续用 <code>--blue #2858b8</code>（5.66:1），金色只在星图夜面板内用（9.91:1）。</li>
       <li><b>2 · 藏书签不许虚线边、不许灰化、不许半透明。</b>卡片边框恒 3px solid。虚线的语义只属于状态徽标 —— 藏书签是一种形态，不是一种缺失状态，整张签虚线会让读者把它当错误提示。</li>
       <li><b>3 · 合成示范音不得出现在读者界面。</b>29 首只有程序合成音的歌判「空心 + 录音待补」，<b>不剔除也不提供试听</b>。它们是真实存在的歌，只是缺录音 —— 规则是「改回干净题名 + 归入待补队列」。</li>
       <li><b>4 · 封面的颜色不能承担语义。</b>105 张封面的 accent 是 5 种品牌原色，<b>与 8 个专题无关</b>（同一题材可能拿红也可能拿黄），也没有图例 → 不作分类色、不设图例、不参与筛选。卡片层不引入彩色图形标记，专题用文字表达。<b>唯一的语义分类色是星图面板里的 8 档专题色。</b></li>
+      <li><b>5 ·（原红线 7）墙上点标与状态徽标不冲突。</b>封面墙使用与星图一致的三态点标（<b>实心 / 半实 45% / 空心环</b>），8 态状态徽标同时存在 —— <b>二者语义一致，不构成重复编码</b>。点标画的是<b>采集状态</b>，不是「好点 / 坏点」：封面墙 105 首 = <b>28 可听（25 唱例 + 3 念白）+ 8 有词谱 + 69 待采集</b>，点不响 <b>77</b> 张（8 + 69），<b>态 6「仅书目」在墙上 0 首</b>。<br>⚠️ <b>原表述「墙上不画可听性点标」作废</b> —— 它站在两个已经作废的前提上：①「76 / 105 不可听」（那是 CN-C16 还被误判为唱例时的旧分布，现在是 <b>77 / 105</b>）；②「点标 = 坏点标记」（那时墙上只有一态可听，点标自然等于「好点」；现在画的是三态，点标是<b>采集状态图例</b>，不是坏点）。</li>
     </ul>
   </div>
 </section>
 
 <div class="foot">
-  童年书房 · 视觉规范 v1.2 · 一页速查 · 2026-12-05<br>
-  本页是设计稿，不是应用代码。所有对比度为 WCAG 2.1 相对亮度公式实算值；05 节的封面数字为逐文件结构哈希实测值。
+  童年书房 · 视觉规范 v1.3 · 一页速查 · 2026-12-06（v1.2 于 2026-12-05）<br>
+  本页是设计稿，不是应用代码。所有对比度为 WCAG 2.1 相对亮度公式实算值；05 节的封面数字为逐文件结构哈希实测值；02 节的年代分段为 <code>songEra()</code> 优先级实跑值（显示口径 140 + 5 + 80 + 94）。
 </div>
 
 </div>
