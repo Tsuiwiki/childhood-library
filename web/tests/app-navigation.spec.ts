@@ -22,12 +22,10 @@ describe('header navigation plan', () => {
     const { wrapper } = await mountApp()
     const groups = wrapper.findAll('.desktop-nav .nav-group')
 
-    // Three groups plus the archive link that leaves the Vue app.
-    expect(groups).toHaveLength(4)
+    expect(groups).toHaveLength(3)
     expect(groups[0].find('.nav-group__title').text()).toBe('歌')
     expect(groups[1].find('.nav-group__title').text()).toBe('读')
     expect(groups[2].find('.nav-group__title').text()).toBe('逛')
-    expect(groups[3].find('a').attributes('href')).toBe('/research.html')
     wrapper.unmount()
   })
 
@@ -71,6 +69,8 @@ describe('header navigation plan', () => {
     // The published-works page has no works behind the gate yet; it stays a
     // route for the internal checks but must not occupy a navigation slot.
     expect(hrefs).not.toContain('/catalog')
+    expect(hrefs).not.toContain('/research.html')
+    expect(wrapper.text()).not.toContain('内部研究前端')
     // 书房首页 is the brand mark; repeating it in the nav only adds noise.
     expect(wrapper.find('.desktop-nav a[href="/"]').exists()).toBe(false)
     wrapper.unmount()
@@ -95,7 +95,7 @@ describe('header navigation plan', () => {
     expect(grids[0].findAll('a')).toHaveLength(2)
     expect(grids[1].findAll('a')).toHaveLength(2)
     expect(grids[2].findAll('a')).toHaveLength(2)
-    expect(menu.find('.nav-group--archive a').attributes('href')).toBe('/research.html')
+    expect(menu.find('.nav-group--archive').exists()).toBe(false)
     wrapper.unmount()
   })
 })

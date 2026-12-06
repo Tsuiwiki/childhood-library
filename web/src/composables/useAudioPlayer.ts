@@ -1,10 +1,13 @@
 import { computed, ref } from 'vue'
-import type { AudioPlayerTrack } from '@/components/ClAudioPlayer.vue'
+import type { AudioLoopMode, AudioPlayerTrack } from '@/components/ClAudioPlayer.vue'
 
 // Module-scoped state survives route-view unmounts; the only audio element lives in App.vue.
 const selectedTrack = ref<AudioPlayerTrack | null>(null)
 const playlist = ref<AudioPlayerTrack[]>([])
 const playlistIndex = ref(-1)
+const loopMode = ref<AudioLoopMode>('list')
+const playlistTracks = computed(() => playlist.value)
+const currentPlaylistIndex = computed(() => playlistIndex.value)
 const playlistPosition = computed(() => playlistIndex.value + 1)
 const playlistLength = computed(() => playlist.value.length)
 
@@ -14,6 +17,7 @@ function clearPlaylist(): void {
 }
 
 function selectPlaylistTrack(index: number): void {
+  if (index < 0 || index >= playlist.value.length) return
   playlistIndex.value = index
   selectedTrack.value = { ...playlist.value[index] }
 }
@@ -51,6 +55,22 @@ export function useAudioPlayer() {
     selectPlaylistTrack((playlistIndex.value - 1 + playlist.value.length) % playlist.value.length)
   }
 
+  function selectTrack(index: number): void {
+    selectPlaylistTrack(index)
+  }
+
+  function cycleLoopMode(): void {
+    const modes: AudioLoopMode[] = ['list', 'single', 'sequence']
+    const index = modes.indexOf(loopMode.value)
+    loopMode.value = modes[(index + 1) % modes.length]!
+  }
+
+  function handleTrackEnded(): void {
+    if (!playlist.value.length || loopMode.value === 'single') return
+    if (loopMode.value === 'sequence' && playlistIndex.value === playlist.value.length - 1) return
+    nextTrack()
+  }
+
   function closePlayer(): void {
     selectedTrack.value = null
     clearPlaylist()
@@ -64,10 +84,16 @@ export function useAudioPlayer() {
 
   return {
     selectedTrack,
+    playlistTracks,
+    currentPlaylistIndex,
     playlistPosition,
     playlistLength,
+    loopMode,
     playTrack,
     playPlaylist,
+    selectTrack,
+    cycleLoopMode,
+    handleTrackEnded,
     nextTrack,
     previousTrack,
     closePlayer,

@@ -2,12 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory } from 'vue-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App.vue'
-import AudioSourcesView from '../src/views/AudioSourcesView.vue'
 import SongMapView from '../src/views/SongMapView.vue'
+import { publishedSongs } from '../src/research/readerSongs'
 import { createAppRouter } from '../src/router'
 
 /*
- * Phase 3 视图接线的行为测试：星图页、封面墙、⌘K 命令面板、音源页的查询词。
+ * Phase 3 视图接线的行为测试：星图页、封面墙与 ⌘K 命令面板。
  */
 
 const hosts: HTMLElement[] = []
@@ -36,7 +36,7 @@ async function mountApp(path = '/') {
 }
 
 describe('儿歌星图页', () => {
-  it('把知识层的每一首歌排成星图节点', async () => {
+  it('只把能播放的歌排成星图节点', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     const router = createAppRouter(createMemoryHistory())
     await router.push('/music/map')
@@ -45,10 +45,11 @@ describe('儿歌星图页', () => {
     await flushPromises()
 
     const options = wrapper.findAll('[role="option"]')
-    // 节点数 = 知识层的歌曲数，一首一首都在图上，不写死。
+    // 星图也是读者页面，只画正式发布且能播放的歌。
     const caption = wrapper.find('.cl-constellation__caption').text()
-    expect(options.length).toBeGreaterThan(0)
+    expect(options).toHaveLength(publishedSongs.length)
     expect(caption).toContain(`共 ${options.length} 首`)
+    expect(caption).not.toContain('暂不可听')
     expect(caption).toContain(`${options.length} 个节点`)
     wrapper.unmount()
   })
@@ -152,36 +153,8 @@ describe('全局命令面板', () => {
       .findAll('[role="option"]')
       .find((node) => node.text().includes('音源'))
     expect(option).toBeUndefined()
-    wrapper.unmount()
-  })
-})
-
-describe('音源线索页的查询词', () => {
-  it('跟着路由走，不只在挂载时读一次', async () => {
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    const router = createAppRouter(createMemoryHistory())
-    await router.push('/music/sources?q=小白船')
-    await router.isReady()
-    const wrapper = mount(AudioSourcesView, { global: { plugins: [router] }, attachTo: host() })
-    await flushPromises()
-
-    expect((wrapper.find('.source-search input').element as HTMLInputElement).value).toBe('小白船')
-    wrapper.unmount()
-  })
-
-  it('站内换查询词时页面跟着变', async () => {
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    const router = createAppRouter(createMemoryHistory())
-    await router.push('/music/sources')
-    await router.isReady()
-    const wrapper = mount(AudioSourcesView, { global: { plugins: [router] }, attachTo: host() })
-    await flushPromises()
-    expect((wrapper.find('.source-search input').element as HTMLInputElement).value).toBe('')
-
-    // 模拟命令面板在同一页面里改查询词 —— onMounted 不会重跑，只有路由会变。
-    await router.push('/music/sources?q=数鸭子')
-    await flushPromises()
-    expect((wrapper.find('.source-search input').element as HTMLInputElement).value).toBe('数鸭子')
+    // 小白船只有书目与站外线索，没有可播放录音，因此歌曲条目也不出现。
+    expect(wrapper.findAll('[role="option"]').some((node) => node.text().includes('小白船'))).toBe(false)
     wrapper.unmount()
   })
 })

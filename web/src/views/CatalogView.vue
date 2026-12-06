@@ -4,7 +4,7 @@ import ClSongCard, { type SongCardItem } from '@/components/ClSongCard.vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
 import { useFavorites } from '@/composables/useFavorites'
 import { publishedCategories, publishedSongs } from '@/research/readerSongs'
-import { readerTrack } from './readerViewModel'
+import { readerEra, readerTrack } from './readerViewModel'
 
 const query = ref('')
 const category = ref('all')
@@ -55,7 +55,7 @@ function cardFor(song: (typeof publishedSongs)[number]): SongCardItem {
     coverUrl: song.cover ? `/${song.cover}` : undefined,
     coverAlt: song.coverAlt,
     lyricLine: song.lyricLine,
-    era: song.era,
+    era: readerEra(song.era),
     region: song.region,
     artist: song.artist,
     duration: song.duration,

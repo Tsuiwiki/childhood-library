@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClAudioPlayer, { type AudioPlayerTrack } from '../src/components/ClAudioPlayer.vue'
+import { useAudioPlayer } from '../src/composables/useAudioPlayer'
 
 function localTrack(overrides: Partial<AudioPlayerTrack> = {}): AudioPlayerTrack {
   return {
@@ -16,6 +17,8 @@ function localTrack(overrides: Partial<AudioPlayerTrack> = {}): AudioPlayerTrack
 
 describe('ClAudioPlayer', () => {
   beforeEach(() => {
+    useAudioPlayer().closePlayer()
+    useAudioPlayer().loopMode.value = 'list'
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
@@ -37,10 +40,15 @@ describe('ClAudioPlayer', () => {
 
     expect(wrapper.find('aside').attributes('hidden')).toBeUndefined()
     expect(wrapper.find('.player-title').text()).toBe('让我们荡起双桨')
-    expect(wrapper.find('.player-kicker').text()).toContain('权利待核验')
+    expect(wrapper.find('.player-kicker').text()).toBe('童年音乐馆')
     expect(wrapper.find('.player-file').text()).toContain('经典童声合唱')
+    expect(wrapper.text()).not.toContain('权利待核验')
+    expect(wrapper.text()).not.toContain('内部')
     expect(wrapper.find('audio').attributes('src')).toBe('audio/CN-C01-original.mp3')
-    expect(wrapper.find('audio').attributes('controls')).not.toBeUndefined()
+    expect(wrapper.find('audio').attributes('controls')).toBeUndefined()
+    expect(wrapper.find('[aria-label="暂停"]').exists()).toBe(true)
+    expect(wrapper.find('input[aria-label="播放进度"]').exists()).toBe(true)
+    expect(wrapper.find('input[aria-label="音量"]').exists()).toBe(true)
     expect(wrapper.find('audio').attributes('preload')).toBe('metadata')
     expect(document.body.classList.contains('audio-player-open')).toBe(true)
     expect(play).toHaveBeenCalledTimes(1)
@@ -63,8 +71,9 @@ describe('ClAudioPlayer', () => {
 
     expect(wrapper.find('.player-title').text()).toBe('我们的田野')
     expect(wrapper.find('audio').attributes('src')).toBe('audio/CN-C02-gxzf.flac')
-    expect(pause).toHaveBeenCalledTimes(2)
-    expect(load).toHaveBeenCalledTimes(2)
+    // 初次挂载没有旧音源可清理；只有真正换歌时才 pause + load。
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledTimes(1)
   })
 
   it('closes by pausing, removing src, reloading, clearing errors and restoring focus', async () => {
@@ -101,8 +110,8 @@ describe('ClAudioPlayer', () => {
   })
 
   it.each([
-    ['local', '无法播放此本地文件。请确认浏览器支持其编码，或替换为其他音频文件。'],
-    ['sample', '无法播放歌曲录音。请保持 audio 文件夹与 works.html 的相对位置，并确认浏览器支持 MP3、WAV、M4A、MP4 音轨或 FLAC。'],
+    ['local', '无法播放这个本地文件。请确认浏览器支持其编码，或换一份音频。'],
+    ['sample', '无法播放这首歌曲。请检查网络连接，或稍后再试。'],
   ] as const)('shows the prototype play rejection message for %s audio', async (kind, message) => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('not supported'))
     const wrapper = mount(ClAudioPlayer, { props: { track: localTrack({ kind }) } })
@@ -115,8 +124,8 @@ describe('ClAudioPlayer', () => {
   })
 
   it.each([
-    ['local', '浏览器无法解码此本地文件，请替换为支持的音频格式或编码。'],
-    ['sample', '浏览器无法读取开放示例，请确认 audio 文件夹完整且与 works.html 放在一起。'],
+    ['local', '浏览器无法解码这个本地文件，请换一份支持的音频。'],
+    ['sample', '浏览器暂时无法读取这首歌曲，请检查网络连接或稍后再试。'],
   ] as const)('shows the prototype media error message for %s audio', async (kind, message) => {
     const wrapper = mount(ClAudioPlayer, { props: { track: localTrack({ kind }) } })
     await flushPromises()
@@ -189,7 +198,8 @@ describe('ClAudioPlayer', () => {
     expect(wrapper.emitted('next')).toHaveLength(1)
 
     await wrapper.find('audio').trigger('ended')
-    expect(wrapper.emitted('next')).toHaveLength(2)
+    expect(wrapper.emitted('next')).toHaveLength(1)
+    expect(wrapper.emitted('ended')).toHaveLength(1)
   })
 
   it('does not turn a single recording into a playlist or auto-advance it', async () => {
@@ -199,5 +209,84 @@ describe('ClAudioPlayer', () => {
     expect(wrapper.find('.playlist-controls').exists()).toBe(false)
     await wrapper.find('audio').trigger('ended')
     expect(wrapper.emitted('next')).toBeUndefined()
+    expect(wrapper.emitted('ended')).toHaveLength(1)
+  })
+
+  it('seeks and changes volume without replacing the audio element', async () => {
+    const wrapper = mount(ClAudioPlayer, { props: { track: localTrack() } })
+    await flushPromises()
+    const audio = wrapper.find('audio').element as HTMLAudioElement
+    Object.defineProperty(audio, 'duration', { configurable: true, value: 125 })
+    await wrapper.find('audio').trigger('loadedmetadata')
+
+    const progress = wrapper.find('input[aria-label="播放进度"]')
+    expect(wrapper.find('.player-timeline').text()).toContain('2:05')
+    await progress.setValue('42')
+    expect(audio.currentTime).toBe(42)
+    expect(wrapper.find('.player-timeline').text()).toContain('0:42')
+
+    await wrapper.find('input[aria-label="音量"]').setValue('0.35')
+    expect(audio.volume).toBe(0.35)
+    await wrapper.find('[aria-label="静音"]').trigger('click')
+    expect(audio.muted).toBe(true)
+    await wrapper.find('[aria-label="取消静音"]').trigger('click')
+    expect(audio.muted).toBe(false)
+    expect(audio.volume).toBe(0.35)
+  })
+
+  it('opens the real playlist and selects a track', async () => {
+    const second = localTrack({ id: 'CN-C02', title: '我们的田野', source: 'audio/CN-C02.flac' })
+    const wrapper = mount(ClAudioPlayer, {
+      props: {
+        track: localTrack(),
+        playlist: [localTrack(), second],
+        playlistIndex: 0,
+        playlistPosition: 1,
+        playlistLength: 2,
+      },
+    })
+    await flushPromises()
+    await wrapper.find('.player-list-toggle').trigger('click')
+    const options = wrapper.findAll('.player-playlist button')
+    expect(options).toHaveLength(2)
+    expect(options[0]!.attributes('aria-current')).toBe('true')
+    await options[1]!.trigger('click')
+    expect(wrapper.emitted('selectTrack')).toEqual([[1]])
+  })
+
+  it('restarts the current recording in single-song mode', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
+    const wrapper = mount(ClAudioPlayer, { props: { track: localTrack(), loopMode: 'single' } })
+    await flushPromises()
+    const audio = wrapper.find('audio')
+    expect(audio.attributes('loop')).not.toBeUndefined()
+    ;(audio.element as HTMLAudioElement).currentTime = 30
+    await audio.trigger('ended')
+    await flushPromises()
+    expect((audio.element as HTMLAudioElement).currentTime).toBe(0)
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(wrapper.emitted('ended')).toBeUndefined()
+  })
+
+  it('cycles list, single and sequence modes, stopping at the end in sequence mode', () => {
+    const player = useAudioPlayer()
+    const second = localTrack({ id: 'CN-C02', title: '我们的田野', source: 'audio/CN-C02.flac' })
+    player.playPlaylist([localTrack(), second])
+    player.selectTrack(1)
+    player.handleTrackEnded()
+    expect(player.selectedTrack.value?.id).toBe('CN-C01')
+
+    player.cycleLoopMode()
+    expect(player.loopMode.value).toBe('single')
+    player.selectTrack(1)
+    player.handleTrackEnded()
+    expect(player.selectedTrack.value?.id).toBe('CN-C02')
+
+    player.cycleLoopMode()
+    expect(player.loopMode.value).toBe('sequence')
+    player.handleTrackEnded()
+    expect(player.selectedTrack.value?.id).toBe('CN-C02')
+    player.cycleLoopMode()
+    expect(player.loopMode.value).toBe('list')
   })
 })

@@ -4,17 +4,23 @@ import { useRoute, useRouter } from 'vue-router'
 import ClAudioPlayer from '@/components/ClAudioPlayer.vue'
 import ClCommandPalette, { type PaletteItem } from '@/components/ClCommandPalette.vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
-import { readerSongs } from '@/research/readerSongs'
+import { publishedSongs } from '@/research/readerSongs'
 import { specialtyDefinitions } from '@/research/specialties'
 
 const route = useRoute()
 const router = useRouter()
 const {
   selectedTrack,
+  playlistTracks,
+  currentPlaylistIndex,
   playlistPosition,
   playlistLength,
+  loopMode,
   nextTrack,
   previousTrack,
+  selectTrack,
+  cycleLoopMode,
+  handleTrackEnded,
   closePlayer,
 } = useAudioPlayer()
 const mobileOpen = ref(false)
@@ -23,13 +29,7 @@ const isResearchHall = computed(() => ['story', 'poetry'].includes(String(route.
 interface NavItem { label: string; to: string }
 interface NavGroup { id: string; title: string; items: NavItem[] }
 
-// The header names what you can do here, not what pages exist. Three groups by
-// action - sing, read, wander - so every entry is a kind of content instead of
-// a role word like "总览" or "已发布". The empty published-works page is left
-// out of the nav on purpose; it stays as a route for the internal gate checks.
-//
-// 「去原站听」不在导航里 —— 它是给「这首歌我们还没收录，但别处有」的那条
-// 备选路，摆在导航里会让人以为本站没有别的歌。入口在命令面板和卡片里。
+// 导航按读者能做的事分组：听歌、阅读、逛主题；采集与研究入口留在后台。
 const navGroups: NavGroup[] = [
   {
     id: 'sing',
@@ -56,7 +56,6 @@ const navGroups: NavGroup[] = [
     ],
   },
 ]
-const archiveNav = { label: '研究资源库', to: '/research.html' }
 
 /* ---- 全局命令面板（⌘K / Ctrl+K）---- */
 
@@ -105,7 +104,7 @@ const paletteItems = computed<PaletteItem[]>(() => [
     keywords: ['星图', '地图', '年代', 'map'],
     alwaysVisible: true,
   },
-  ...readerSongs.map((song) => ({
+  ...publishedSongs.map((song) => ({
     id: song.slug,
     title: song.title,
     subtitle: specialtyName(song.specialtyId) ?? song.region ?? song.type,
@@ -125,14 +124,8 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 
-function onPaletteSelect(item: PaletteItem, query: string): void {
+function onPaletteSelect(item: PaletteItem): void {
   paletteOpen.value = false
-  // 音源线索页把查询词一起带过去：站点内跳转不会重新触发那一页的
-  // onMounted，那边改成跟着 route.query 走，所以这里必须给 query。
-  if (item.id === 'dest-sources') {
-    void router.push({ path: '/music/sources', query: query ? { q: query } : {} })
-    return
-  }
   if (item.to) void router.push(item.to)
 }
 
@@ -148,9 +141,6 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
           <span v-for="group in navGroups" :key="group.id" class="nav-group">
             <span class="nav-group__title">{{ group.title }}</span>
             <RouterLink v-for="item in group.items" :key="item.to" :to="item.to">{{ item.label }}</RouterLink>
-          </span>
-          <span class="nav-group nav-group--archive">
-            <a :href="archiveNav.to">{{ archiveNav.label }} <span aria-hidden="true">↗</span></a>
           </span>
         </nav>
         <button
@@ -178,9 +168,6 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
             <RouterLink v-for="item in group.items" :key="item.to" :to="item.to">{{ item.label }}</RouterLink>
           </div>
         </div>
-        <div class="nav-group nav-group--archive">
-          <a :href="archiveNav.to">{{ archiveNav.label }} <span aria-hidden="true">↗</span></a>
-        </div>
       </nav>
     </header>
 
@@ -189,15 +176,21 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
     </main>
 
     <footer v-if="!isResearchHall" class="site-footer">
-      <div class="shell">内部研究前端 · 原型页面保留在 <code>design-demos/</code>；录音与权利状态以各条目说明为准。</div>
+      <div class="shell">童年书房 · 听歌、读故事、读诗词。</div>
     </footer>
 
     <ClAudioPlayer
       :track="selectedTrack"
+      :playlist="playlistTracks"
+      :playlist-index="currentPlaylistIndex"
       :playlist-position="playlistPosition"
       :playlist-length="playlistLength"
+      :loop-mode="loopMode"
       @next="nextTrack"
       @previous="previousTrack"
+      @select-track="selectTrack"
+      @cycle-loop="cycleLoopMode"
+      @ended="handleTrackEnded"
       @close="closePlayer"
     />
 
@@ -238,9 +231,7 @@ watch(() => route.fullPath, () => { mobileOpen.value = false })
 .mobile-nav .nav-group + .nav-group { margin-top: 18px; }
 .nav-group__title { display: block; margin-bottom: 9px; font-size: 12px; font-weight: 900; letter-spacing: .16em; color: var(--ink-soft); }
 .nav-group__items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.mobile-nav .nav-group__items a, .mobile-nav .nav-group--archive a { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--ink); background: var(--paper-light); box-shadow: 3px 3px 0 var(--ink); /* taste-skill-ignore: 移动导航入口改用纸片卡硬阴影。 */ font-size: 15px; font-weight: 800; }
-.mobile-nav .nav-group--archive { margin-top: 18px; }
-.mobile-nav .nav-group--archive a { width: 100%; }
+.mobile-nav .nav-group__items a { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--ink); background: var(--paper-light); box-shadow: 3px 3px 0 var(--ink); /* taste-skill-ignore: 移动导航入口改用纸片卡硬阴影。 */ font-size: 15px; font-weight: 800; }
 main { flex: 1; }
 .site-footer { padding-block: 22px; border-top: var(--line); font-size: 13px; }
 .site-footer code { padding: 1px 5px; background: rgba(25, 25, 23, 0.08); }
