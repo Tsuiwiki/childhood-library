@@ -1,3 +1,4 @@
+import { readerCardNo, redrawnCoverFor } from '@/research/redrawnCovers'
 import { allSongs, songEra, type SongKnowledge } from '@/research/songKnowledge'
 
 /**
@@ -112,6 +113,8 @@ export interface PublishedSong extends SongForReaders {
   /** 封面图路径 */
   cover?: string
   coverAlt?: string
+  /** 卡片右上角的藏书编号 */
+  cardNo?: string
   /** 演唱者 */
   artist?: string
   /** 音频时长 */
@@ -123,10 +126,12 @@ export interface PublishedSong extends SongForReaders {
 }
 
 function toPublishedSong(song: SongKnowledge): PublishedSong {
+  const redraw = redrawnCoverFor(song.specialtyId)
   return {
     ...toReaderSong(song),
-    cover: song.cover,
-    coverAlt: song.coverAlt,
+    cover: redraw?.cover ?? song.cover,
+    coverAlt: redraw?.coverAlt ?? song.coverAlt,
+    cardNo: redraw?.cardNo ?? readerCardNo(song.specialtyId),
     artist: song.author,
     duration: song.durationLabel,
     credits: song.clue?.credits,

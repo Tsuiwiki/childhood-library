@@ -2,17 +2,17 @@
 /**
  * 一首儿歌的封面卡。
  *
- * 原来的封面卡在 `HomeView.vue` 和 `WorksView.vue` 里各写了一份样式
- * （`.work-card` / `.work-cover` / `.work-body` …），改一次要改两处。
- * 现在收敛到这里一处，视觉也一起改：
+ * 视觉来自 2026-12-06 的卡片重绘图：像一张放进卡片盒里的目录卡，
+ * 顶部是歌名与藏书编号，中间是一幅内缩的插画，下面才是能读到的资料。
+ * 首页、目录、听歌页、专题页和收藏页共用这一份结构与样式。
  *
- *  - 边框和硬阴影减轻，不再是「3px 黑边 + 5px 实心阴影」那么重
- *  - 信息层级重排：封面 → 歌名 → 一句词 → 年代地区 → 能不能听
- *  - 「作者」从卡片上撤掉（普通读者不关心词曲作者，那是详情页的事）
+ * 读者层只给真实资料；缺词、缺谱、缺演唱者时相应的行或标记不渲染。
  */
 export interface SongCardItem {
   slug: string
   title: string
+  /** 卡片右上角的藏书编号，如 `CN-013` / `CN-N05` */
+  cardNo?: string
   /** 封面图路径，如 `song-assets/CN-C03-cover.svg` */
   cover?: string
   coverAlt?: string
@@ -48,6 +48,11 @@ withDefaults(
 
 <template>
   <article class="cl-song-card" :class="{ 'is-playing': playing }" :data-work="song.slug">
+    <div class="cl-song-card__head">
+      <span class="cl-song-card__kicker">{{ song.title }}</span>
+      <span v-if="song.cardNo" class="cl-song-card__no">{{ song.cardNo }}</span>
+    </div>
+
     <RouterLink class="cl-song-card__cover" :to="`/songs/${song.slug}`">
       <img
         v-if="song.coverUrl"
@@ -113,30 +118,61 @@ withDefaults(
 </template>
 
 <style scoped>
-/* 比原版轻：边框保留（纸张感），但硬阴影收成一层很淡的投影，
-   悬停时再抬起来一点。 */
+/* 目录卡：细墨线纸框、无硬阴影；悬停只轻微抬起。 */
 .cl-song-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1.5px solid color-mix(in srgb, var(--ink) 72%, transparent);
+  border: 1.5px solid var(--ink);
   background: var(--paper-light);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 22%, transparent);
   transition: translate .16s ease, box-shadow .16s ease;
 }
 
 .cl-song-card:hover {
-  translate: -2px -2px;
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 55%, transparent);
+  translate: -1px -1px;
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
-.cl-song-card.is-playing { background: color-mix(in srgb, var(--yellow) 16%, var(--paper-light)); }
+.cl-song-card.is-playing { background: color-mix(in srgb, var(--yellow) 12%, var(--paper-light)); }
+
+.cl-song-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px 8px;
+}
+
+.cl-song-card__kicker {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-song-card__no {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1.2px solid var(--ink);
+  border-radius: 2px;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .02em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
 
 .cl-song-card__cover {
   display: block;
   aspect-ratio: 4 / 3;
+  margin: 0 14px;
   overflow: hidden;
-  border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 72%, transparent);
+  border: 1px solid var(--ink);
   background: var(--paper);
 }
 
@@ -154,14 +190,12 @@ withDefaults(
   color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
-.cl-song-card__body { display: flex; flex: 1; flex-direction: column; padding: 13px 14px 14px; }
+.cl-song-card__body { display: flex; flex: 1; flex-direction: column; padding: 12px 14px 14px; }
 
 .cl-song-card__title {
   margin: 0 0 5px;
   font-family: var(--serif);
-  /* 17px / 900 —— 视觉规范 v2.0 §04.2：封面态是辅形态，
-     标题不该比列表态的 18px / 700 还大。 */
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 900;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -171,28 +205,28 @@ withDefaults(
 .cl-song-card__title a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .cl-song-card__title a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 
-/* 一句词是卡片上最打动人的东西，给它衬线体和稍大的字号 */
+/* 一句词是卡片上最打动人的东西，给它衬线体和克制的字号 */
 .cl-song-card__lyric {
-  margin: 0 0 9px;
+  display: -webkit-box;
+  margin: 0 0 6px;
+  overflow: hidden;
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.55;
   color: var(--ink);
-  display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .cl-song-card__meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin: 0 0 4px;
-  font-size: 13px;
+  align-items: baseline;
+  gap: 5px 10px;
+  margin: 0 0 5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -201,7 +235,7 @@ withDefaults(
 .cl-song-card__duration {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -210,9 +244,9 @@ withDefaults(
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  margin: 0 0 11px;
-  font-size: 12px;
+  gap: 5px 8px;
+  margin: 0 0 12px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--ink-soft);
 }
@@ -220,8 +254,8 @@ withDefaults(
 .cl-song-card__favorite {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   margin-left: auto;
   padding: 0;
   border: 0;
@@ -239,10 +273,10 @@ withDefaults(
 .cl-song-card__mark {
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border: 1px solid color-mix(in srgb, var(--ink) 42%, transparent);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
 }
 
@@ -255,11 +289,11 @@ withDefaults(
 }
 
 .cl-song-card__play {
-  padding: 6px 13px;
-  border: 2px solid var(--ink);
+  padding: 6px 12px;
+  border: 1.5px solid var(--ink);
   background: var(--paper-light);
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -288,5 +322,11 @@ withDefaults(
   font-weight: 700;
   color: var(--ink-soft);
   opacity: .62;
+}
+
+@media (max-width: 400px) {
+  .cl-song-card__head { padding: 8px 11px 7px; }
+  .cl-song-card__cover { margin: 0 11px; }
+  .cl-song-card__body { padding: 11px 11px 12px; }
 }
 </style>

@@ -42,6 +42,7 @@ function cardFor(song: NonNullable<ReturnType<typeof publishedSongBySlug>>): Son
   return {
     slug: song.slug,
     title: song.title,
+    cardNo: song.cardNo,
     coverUrl: song.cover ? `/${song.cover}` : undefined,
     coverAlt: song.coverAlt,
     lyricLine: song.lyricLine,

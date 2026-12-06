@@ -92,7 +92,8 @@ describe('封面墙接进音乐馆', () => {
     expect(cards.length).toBeGreaterThan(0)
     // 墙上只收有封面的歌：每张卡都真的有封面文件。
     for (const card of cards) {
-      expect(card.find('.cl-cover-wall__image').attributes('src')).toMatch(/^\/song-assets\/.+-cover\.svg$/)
+      // 原封面与 2026-12-06 重绘插画都可能出现在墙上，两者都必须是真实文件。
+      expect(card.find('.cl-cover-wall__image').attributes('src')).toMatch(/^\/(song-assets\/.+-cover\.svg|covers-redrawn\/.+\.jpg)$/)
     }
     // 每张卡的标题都通向那一首。
     expect(wrapper.find('.cl-cover-wall__link').attributes('href')).toMatch(/^\/songs\//)

@@ -52,6 +52,7 @@ function cardFor(song: (typeof publishedSongs)[number]): SongCardItem {
   return {
     slug: song.slug,
     title: song.title,
+    cardNo: song.cardNo,
     coverUrl: song.cover ? `/${song.cover}` : undefined,
     coverAlt: song.coverAlt,
     lyricLine: song.lyricLine,
@@ -139,7 +140,7 @@ function isPlaying(slug: string): boolean {
 </template>
 
 <style scoped>
-.catalog-page { --page-width: 1240px; }
+.catalog-page { --page-width: 1170px; }
 .catalog-page > .shell { width: min(calc(100% - 48px), var(--page-width)); }
 .catalog-hero { padding-block: 40px 30px; }
 .catalog-context { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-bottom: 20px; font-size: 14px; font-weight: 900; }
@@ -157,18 +158,21 @@ function isPlaying(slug: string): boolean {
 .catalog-play-all:disabled { opacity: .5; cursor: not-allowed; }
 .catalog-count { margin: 14px 0 0; font-weight: 800; }
 
-/* 卡片墙：一首一张，封面是主角 */
+/* 卡片墙：按重绘稿的四列目录盒排布，一首一张，封面是主角 */
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 22px;
 }
 .catalog-empty { padding: 30px; border: 1.5px solid color-mix(in srgb, var(--ink) 72%, transparent); background: var(--yellow); text-align: center; }
 .catalog-empty h2 { font-family: var(--serif); }
+@media (max-width: 1100px) {
+  .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 640px) {
   .catalog-page > .shell { width: min(calc(100% - 32px), var(--page-width)); }
   .catalog-hero { padding-block: 30px 22px; }
-  .catalog-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; }
+  .catalog-grid { grid-template-columns: 1fr; gap: 16px; }
   .catalog-play-all { margin-left: 0; }
 }
 </style>

@@ -38,6 +38,7 @@ function cardFor(song: PublishedSong): SongCardItem {
   return {
     slug: song.slug,
     title: song.title,
+    cardNo: song.cardNo,
     coverUrl: song.cover ? `/${song.cover}` : undefined,
     coverAlt: song.coverAlt ?? `《${song.title}》原创封面`,
     lyricLine: song.lyricLine,
