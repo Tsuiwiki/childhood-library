@@ -29,8 +29,14 @@ import {
  * the gap with a placeholder.
  */
 export interface SongKnowledge {
-  /** Stable URL slug: the recording id when one exists, otherwise the catalogue id. */
+  /** Stable URL slug: the catalogue id when one exists, otherwise the curatorial id. */
   slug: string
+  /**
+   * Other ids this song answers to. A song can be reached through its
+   * recording id and through its curatorial id as well, and both of those
+   * links have been published, so both keep working.
+   */
+  aliases: string[]
   title: string
   /** The published description of the song - year context, genre, lyricist, composer. */
   clue?: CatalogClue
@@ -68,6 +74,8 @@ export interface SongKnowledge {
   coverAlt?: string
   /** Curatorial sentences recorded for this song, used as the origin section. */
   notes: string[]
+  /** The curatorial id, when the song is in the curatorial archive. */
+  specialtyId?: string
   specialties: SpecialtyDefinition[]
   audioLinks: AudioLinkRecord[]
   documents: ResearchDocument[]
@@ -102,12 +110,67 @@ export function readableNote(note: string): string {
   return splitSentences(note)[0] ?? note
 }
 
-function buildSong(title: string): SongKnowledge {
-  const recording = researchSamples.find((sample) => sample.workTitle === title)
+/**
+ * One row of the song universe.
+ *
+ * The library knows about a song through up to three layers that do not
+ * share one identifier: the curatorial archive (CN-/EN- ids), the
+ * recordings (the same numbering) and the published 500-song catalogue
+ * (V1-/V4- ids). The title is the only thing that crosses between them,
+ * so the universe is assembled on the title and the ids are attached
+ * afterwards.
+ */
+interface SongRow {
+  /** The curated or catalogue title - the name a reader sees. */
+  title: string
+  catalogEntry?: CatalogEntry
+  specialty?: SpecialtyWork
+  recording?: ResearchSample
+}
+
+const sampleById = new Map(researchSamples.map((sample) => [sample.id, sample]))
+
+/**
+ * The cover file that belongs to a curatorial id.
+ *
+ * Every curatorial entry has an illustration, whether or not a recording
+ * was ever found for it, so the cover is looked up by the curatorial id
+ * rather than borrowed from whichever recording happened to turn up.
+ */
+export function coverPathFor(id: string): string {
+  return `song-assets/${id}-cover.svg`
+}
+
+/**
+ * Attach a recording to a row.
+ *
+ * By id first: the curatorial archive and the recording list share one
+ * numbering, so the id is the reliable link. The title is only a
+ * fallback, because a recording's own title may carry a collection-time
+ * suffix - "月光光（广府四句短版）" - that the curated title does not have.
+ */
+function recordingFor(row: SongRow): ResearchSample | undefined {
+  if (row.specialty) {
+    const byId = sampleById.get(row.specialty.id)
+    if (byId) return byId
+  }
+  if (row.catalogEntry) {
+    const byId = sampleById.get(row.catalogEntry.id)
+    if (byId) return byId
+  }
+  return researchSamples.find((sample) => sample.workTitle === row.title)
+}
+
+function buildSong(row: SongRow): SongKnowledge {
+  const { title, specialty } = row
+  const recording = row.recording
   const entries = catalogEntries.filter((entry) => entry.title === title)
-  const specialty: SpecialtyWork | undefined = specialtyCatalog.find((work) => work.title === title)
   const links = audioSourceLinks.filter((link) => link.title === title)
-  const documents = researchDocuments.filter((document) => document.workTitles.includes(title))
+  const documents = researchDocuments.filter(
+    (document) =>
+      document.workTitles.includes(title) ||
+      (recording ? document.workTitles.includes(recording.workTitle) : false),
+  )
   const clue = clueForTitle(title)
   // Only versions a reader may actually hear are listed. A program
   // synthesised clip, a recitation with no melody, and a toy box playing
@@ -125,10 +188,20 @@ function buildSong(title: string): SongKnowledge {
   if (clue?.year) years.push(clue.year)
   for (const note of notes) years.push(...collectYears(note))
 
-  const slug = recording?.id ?? entries[0]?.id ?? `T-${title}`
+  // The published catalogue owns the id when it has one, so a song that
+  // appears in both the catalogue and the curatorial archive keeps the
+  // link that was already published for it.
+  const slug = row.catalogEntry?.id ?? specialty?.id ?? recording?.id ?? `T-${title}`
+  const aliases = [recording?.id, specialty?.id, row.catalogEntry?.id].filter(
+    (id): id is string => Boolean(id) && id !== slug,
+  )
+  const cover = recording?.materials.cover ?? (specialty ? coverPathFor(specialty.id) : undefined)
+  const coverAlt =
+    recording?.materials.coverAlt ?? (specialty ? `《${specialty.title}》原创主题封面` : undefined)
 
   return {
     slug,
+    aliases,
     title,
     clue,
     years: [...new Set(years)],
@@ -155,9 +228,10 @@ function buildSong(title: string): SongKnowledge {
     scoreTitle: recording?.materials.scoreTitle,
     scoreNote: recording?.materials.scoreNote,
     scoreReferences: recording?.materials.scoreReferences,
-    cover: recording?.materials.cover,
-    coverAlt: recording?.materials.coverAlt,
+    cover,
+    coverAlt,
     notes,
+    specialtyId: specialty?.id,
     specialties: specialty
       ? specialty.specialties.map((id) => getSpecialty(id)).filter((item): item is SpecialtyDefinition => Boolean(item))
       : [],
@@ -167,16 +241,48 @@ function buildSong(title: string): SongKnowledge {
   }
 }
 
-/** Every song the library knows about, in one list. */
+/**
+ * Every song the library knows about, in one list.
+ *
+ * The universe is the union of the published catalogue and the curatorial
+ * archive, joined on the title: 218 distinct catalogue songs plus 101
+ * curatorial songs that the catalogue does not list. A song appears once,
+ * with every layer it is recorded in attached to it.
+ */
 export const allSongs: SongKnowledge[] = (() => {
-  const titles = new Set<string>()
-  for (const sample of researchSamples) titles.add(sample.workTitle)
-  for (const entry of catalogEntries) titles.add(entry.title)
-  const songs = [...titles].map(buildSong)
-  return songs.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hans-CN'))
+  const rows: SongRow[] = []
+  const byTitle = new Map<string, SongRow>()
+
+  // The catalogue comes first: when a song is in both the catalogue and the
+  // curatorial archive, the catalogue row owns the id the site links to.
+  for (const entry of catalogEntries) {
+    if (byTitle.has(entry.title)) continue
+    const row: SongRow = { title: entry.title, catalogEntry: entry }
+    byTitle.set(entry.title, row)
+    rows.push(row)
+  }
+  for (const work of specialtyCatalog) {
+    const existing = byTitle.get(work.title)
+    if (existing) {
+      existing.specialty = work
+    } else {
+      const row: SongRow = { title: work.title, specialty: work }
+      byTitle.set(work.title, row)
+      rows.push(row)
+    }
+  }
+  for (const row of rows) row.recording = recordingFor(row)
+
+  return rows.map(buildSong).sort((a, b) => a.title.localeCompare(b.title, 'zh-Hans-CN'))
 })()
 
-const bySlug = new Map(allSongs.map((song) => [song.slug, song]))
+const bySlug = new Map<string, SongKnowledge>()
+for (const song of allSongs) bySlug.set(song.slug, song)
+// A published link may name any of the song's ids; they all lead to the
+// same song.
+for (const song of allSongs) {
+  for (const alias of song.aliases) if (!bySlug.has(alias)) bySlug.set(alias, song)
+}
 const byTitle = new Map(allSongs.map((song) => [song.title, song]))
 
 export function songBySlug(slug: string): SongKnowledge | undefined {
@@ -233,7 +339,7 @@ export function songWriterCredit(song: SongKnowledge): string {
  * The era line: a published creation year when we have one, otherwise the
  * catalogue volume era. Never a guess.
  */
-export function songEra(song: SongKnowledge): string {
+export function songEra(song: Pick<SongKnowledge, 'clue' | 'years' | 'eraRanges'>): string {
   if (song.clue?.year) return song.clue.year
   if (song.years.length) return song.years[0]
   if (song.eraRanges.length) return song.eraRanges[0]

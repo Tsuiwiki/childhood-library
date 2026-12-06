@@ -91,12 +91,13 @@ describe('song knowledge layer', () => {
   })
 
   it('counts the knowledge we actually hold', () => {
-    // 26 listening recordings collapse into 25 songs, because two recordings
-    // share the title 嘀哩，嘀哩. The knowledge layer groups by song, not by
-    // file, and it counts only real recordings with a melody: the
-    // prototype's own synthesised clips and the melody-less recitations are
-    // not listening versions.
-    expect(playableSongs.length).toBe(25)
+    // A song is a song whether or not a recording was ever found for it,
+    // so the universe holds every one of them; only a real recording with
+    // a melody counts as something to listen to. The prototype's own
+    // synthesised clips and the melody-less recitations are never offered
+    // as the song.
+    expect(allSongs.length).toBe(319)
+    expect(playableSongs.length).toBe(26)
     expect(songsWithLyrics.length).toBe(14)
     expect(songsWithScore.length).toBe(14)
   })
@@ -198,9 +199,9 @@ describe('song detail page', () => {
   })
 
   it('lets a song without a recording in, and says so plainly', async () => {
-    const wrapper = await mountSong('V1-001')
+    const wrapper = await mountSong('V4-080')
 
-    expect(wrapper.find('h1').text()).toBe('小老鼠上灯台')
+    expect(wrapper.find('h1').text()).toBe('奔跑吧蜗牛')
     expect(wrapper.find('.song-actions__pending').text()).toBe('录音待补')
     expect(wrapper.find('.song-section').text()).toContain('还没有收录可以听的录音版本')
     expect(wrapper.findAll('.song-version')).toHaveLength(0)
@@ -210,10 +211,12 @@ describe('song detail page', () => {
   })
 
   it('says plainly that a synthesised clip is not offered as the song', async () => {
-    // CN-C26 carries a synthesised clip under the title 小老鼠上灯台（河南旧童谣版本）.
+    // CN-C26 carries a synthesised clip. The song it belongs to is
+    // 小老鼠上灯台 - the reader sees the song's name, not the name we
+    // filed the clip under.
     const wrapper = await mountSong('CN-C26')
 
-    expect(wrapper.find('h1').text()).toBe('小老鼠上灯台（河南旧童谣版本）')
+    expect(wrapper.find('h1').text()).toBe('小老鼠上灯台')
     expect(wrapper.find('.song-actions__pending').text()).toBe('录音待补')
     expect(wrapper.find('.song-section').text()).toContain('只有程序合成的示范音')
     expect(wrapper.find('.song-section').text()).toContain('不是原曲唱例')
