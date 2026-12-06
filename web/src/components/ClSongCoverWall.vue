@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { interleaveByCoverCluster } from '@/data/coverClusters'
 
 export type CoverWallStatus = 'audible' | 'scored' | 'catalog'
 
@@ -25,10 +26,18 @@ const props = withDefaults(defineProps<{
   columns: 4,
 })
 
+/**
+ * 三种采集状态的文字。
+ *
+ * 这张墙上只收**有封面**的歌，所以第三格装的全是「有插画、但还没有可交给
+ * 读者的音频」的那些 —— 叫「仅目录」等于否认了它们的插画（视觉规范 v1.2
+ * 05 体系规则 2/6）。星图那一侧同一个桶叫「暂不可听」，两边都不用
+ * 「仅目录」—— 那个词只在书目卡 / 藏书签语境里成立。
+ */
 const statusLabels: Record<CoverWallStatus, string> = {
   audible: '可听',
   scored: '有词谱',
-  catalog: '仅目录',
+  catalog: '待采集',
 }
 
 /**
@@ -57,6 +66,23 @@ const summary = computed(() => {
  * 1.42px —— 低于全站 1.6px 描边下限，整卡读作「图被贴进框」而不是一张纸。
  * 响应式沿用规范给的 ≤1000px 3 列 / ≤640px 2 列。
  */
+/**
+ * 排布：按构图簇轮转打散。
+ *
+ * 105 张封面其实只有 28 套几何构图（同一套最多重复 14 次）。按登记顺序排，
+ * 用户往下滑两屏就会发现「这张我见过」。这里按 `interleaveByCoverCluster`
+ * 重排：任意相邻两张必来自不同构图簇，同一构图簇的两次出现间隔 ≥ 8 张。
+ *
+ * 封面 id 就是歌的 slug（封面文件叫 `<slug>-cover.svg`），所以直接传 slug。
+ */
+const orderedSongs = computed<CoverWallSong[]>(() => {
+  const order = interleaveByCoverCluster(props.songs.map((song) => song.slug))
+  const bySlug = new Map(props.songs.map((song) => [song.slug, song]))
+  return order
+    .map((slug) => bySlug.get(slug))
+    .filter((song): song is CoverWallSong => Boolean(song))
+})
+
 const gridStyle = computed(() => ({
   '--cl-cover-wall-columns': String(Math.min(4, Math.max(2, Math.round(props.columns)))),
 }))
@@ -72,26 +98,26 @@ function hint(song: CoverWallSong): string | undefined {
     <header class="cl-cover-wall__head">
       <h2 class="cl-cover-wall__title">儿歌封面墙</h2>
       <p class="cl-cover-wall__lead">
-        按登记顺序排开的封面。点标与星图用同一套形状区分素材状态：实心＝可听，半实＝有词谱，空心＝仅目录。
+        按登记顺序排开的封面。点标与星图用同一套形状区分素材状态：实心＝可听，半实＝有词谱，空心＝待采集。
       </p>
       <p class="cl-cover-wall__summary" role="status" aria-live="polite">
         <span class="cl-cover-wall__count">共 {{ summary.total }} 首</span>
         <span class="cl-cover-wall__stat">可听 {{ summary.counts.audible }} 首</span>
         <span class="cl-cover-wall__stat">有词谱 {{ summary.counts.scored }} 首</span>
-        <span class="cl-cover-wall__stat">仅目录 {{ summary.counts.catalog }} 首</span>
+        <span class="cl-cover-wall__stat">待采集 {{ summary.counts.catalog }} 首</span>
         <span v-if="summary.missingCover" class="cl-cover-wall__pending-count">封面待采集 {{ summary.missingCover }} 首</span>
       </p>
     </header>
 
     <ol v-if="songs.length" class="cl-cover-wall__grid" :style="gridStyle">
-      <li v-for="song in songs" :key="song.slug" class="cl-cover-wall__item">
+      <li v-for="song in orderedSongs" :key="song.slug" class="cl-cover-wall__item" :data-slug="song.slug">
         <article class="cl-cover-wall__card" :title="hint(song)">
           <div class="cl-cover-wall__cover">
             <img
               v-if="song.cover"
               class="cl-cover-wall__image"
               :src="coverUrl(song.cover)"
-              :alt="song.coverAlt || `《${song.title}》封面`"
+              :alt="song.coverAlt || `《${song.title}》封面 · 本站程序绘制的主题小景`"
               width="800"
               height="600"
               loading="lazy"

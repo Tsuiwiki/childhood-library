@@ -75,10 +75,17 @@ const SEGMENT_DEFS: { id: SegmentId; label: string; note: string; width: number 
   { id: 'late', label: '2000—2015', note: '', width: 242 },
 ]
 
+/**
+ * 三种可听性的文字。
+ *
+ * 星图喂的是全量，第三格 = 「暂时听不到」的那些（既没有唱例录音，也还没有
+ * 可交给读者的音频线索）。**不叫「仅目录」** —— 那个词只在书目卡 / 藏书签
+ * 语境里成立；封面墙那一侧同一个桶叫「待采集」，两边措辞不同但都不说谎。
+ */
 const STATUS_LABELS: Record<StarStatus, string> = {
   audible: '可听',
   scored: '有词谱',
-  catalog: '仅目录',
+  catalog: '暂不可听',
 }
 
 /** 8 个专题的夜间档色相（星图节点 fill / stroke）。 */
@@ -414,7 +421,7 @@ watch(
       <h2 class="cl-constellation__title">儿歌星图</h2>
       <p class="cl-constellation__caption">
         共 {{ counts.total }} 首 · {{ counts.total }} 个节点 ·
-        可听 {{ counts.audible }} 首 · 有词谱 {{ counts.scored }} 首 · 仅目录 {{ counts.catalog }} 首
+        可听 {{ counts.audible }} 首 · 有词谱 {{ counts.scored }} 首 · 暂不可听 {{ counts.catalog }} 首
       </p>
 
       <div class="cl-constellation__scroll">
@@ -516,7 +523,7 @@ watch(
         <li class="cl-constellation__legend-group">
           <p class="cl-constellation__legend-title">可听性</p>
           <p class="cl-constellation__legend-item">
-            <span class="cl-constellation__legend-dot is-solid" aria-hidden="true"></span>实心 = 唱例可听
+            <span class="cl-constellation__legend-dot is-solid" aria-hidden="true"></span>实心 = 可听（唱例或念白）
           </p>
           <p class="cl-constellation__legend-item">
             <span class="cl-constellation__legend-dot is-half" aria-hidden="true"></span>半实 = 有词谱
