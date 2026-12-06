@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import ClAudioPlayer from '@/components/ClAudioPlayer.vue'
 import ClCommandPalette, { type PaletteItem } from '@/components/ClCommandPalette.vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
-import { allSongs } from '@/research/songKnowledge'
+import { readerSongs } from '@/research/readerSongs'
+import { specialtyDefinitions } from '@/research/specialties'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,14 +27,16 @@ interface NavGroup { id: string; title: string; items: NavItem[] }
 // action - sing, read, wander - so every entry is a kind of content instead of
 // a role word like "总览" or "已发布". The empty published-works page is left
 // out of the nav on purpose; it stays as a route for the internal gate checks.
+//
+// 「去原站听」不在导航里 —— 它是给「这首歌我们还没收录，但别处有」的那条
+// 备选路，摆在导航里会让人以为本站没有别的歌。入口在命令面板和卡片里。
 const navGroups: NavGroup[] = [
   {
     id: 'sing',
     title: '歌',
     items: [
-      { label: '童谣目录', to: '/music/catalog' },
-      { label: '听歌', to: '/works' },
-      { label: '音源线索', to: '/music/sources' },
+      { label: '歌曲目录', to: '/music/catalog' },
+      { label: '我的收藏', to: '/favorites' },
     ],
   },
   {
@@ -50,7 +53,6 @@ const navGroups: NavGroup[] = [
     items: [
       { label: '主题', to: '/music' },
       { label: '歌曲星图', to: '/music/map' },
-      { label: '资料', to: '/library' },
     ],
   },
 ]
@@ -68,24 +70,30 @@ const isMac = computed(
 )
 const shortcutHint = computed(() => (isMac.value ? '⌘K' : 'Ctrl K'))
 
+/**
+ * 命令面板里的歌名用**读者层**的名字 —— 读者层已经把「（闽南及南方地区异文）」
+ * 这类策展用的限定词去掉了，搜索框里当然也不该再出现。
+ */
+const specialtyName = (id?: string): string | undefined =>
+  (id ? specialtyDefinitions.find((item) => item.id === id)?.name : undefined)
+
 const paletteItems = computed<PaletteItem[]>(() => [
   {
-    id: 'dest-sources',
-    title: '儿歌音源链接',
-    subtitle: '外部录音与视频线索',
+    id: 'dest-catalog',
+    title: '歌曲目录',
+    subtitle: '现在就能听的歌',
     group: '去处',
-    to: '/music/sources',
-    keywords: ['音源', '链接', '录音线索', 'sources'],
-    // 输入了歌名也留着这一条 —— 「去原站找这首歌」这条路不能被搜索词切断。
+    to: '/music/catalog',
+    keywords: ['目录', '歌曲', 'catalog'],
     alwaysVisible: true,
   },
   {
-    id: 'dest-catalog',
-    title: '百年儿歌目录',
-    subtitle: '目录登记的全部条目',
+    id: 'dest-favorites',
+    title: '我的收藏',
+    subtitle: '你收起来的那些歌',
     group: '去处',
-    to: '/music/catalog',
-    keywords: ['目录', '百年', 'catalog'],
+    to: '/favorites',
+    keywords: ['收藏', '喜欢', 'favorite'],
     alwaysVisible: true,
   },
   {
@@ -97,22 +105,13 @@ const paletteItems = computed<PaletteItem[]>(() => [
     keywords: ['星图', '地图', '年代', 'map'],
     alwaysVisible: true,
   },
-  {
-    id: 'dest-works',
-    title: '已有研究录音',
-    subtitle: '本站可以听的版本',
-    group: '去处',
-    to: '/works',
-    keywords: ['听歌', '录音', 'works'],
-    alwaysVisible: true,
-  },
-  ...allSongs.map((song) => ({
+  ...readerSongs.map((song) => ({
     id: song.slug,
     title: song.title,
-    subtitle: song.specialties[0]?.name ?? song.regions[0],
+    subtitle: specialtyName(song.specialtyId) ?? song.region ?? song.type,
     group: '歌曲',
     to: `/songs/${song.slug}`,
-    keywords: [...song.regions, ...song.types, ...song.specialties.map((item) => item.name)],
+    keywords: [song.region, song.type, song.era].filter((word): word is string => Boolean(word)),
   })),
 ])
 

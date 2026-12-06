@@ -8,6 +8,7 @@ import LibraryIndexView from '../src/views/LibraryIndexView.vue'
 import MusicView from '../src/views/MusicView.vue'
 import AudioSourcesView from '../src/views/AudioSourcesView.vue'
 import CatalogView from '../src/views/CatalogView.vue'
+import FavoritesView from '../src/views/FavoritesView.vue'
 import ResearchHallView from '../src/views/ResearchHallView.vue'
 import SpecialtyView from '../src/views/SpecialtyView.vue'
 import DomainPlaceholderView from '../src/views/DomainPlaceholderView.vue'
@@ -46,6 +47,10 @@ describe('router', () => {
     await router.push('/music/catalog')
     expect(router.currentRoute.value.name).toBe('music-catalog')
     expect(router.currentRoute.value.matched[0]?.components?.default).toBe(CatalogView)
+
+    await router.push('/favorites')
+    expect(router.currentRoute.value.name).toBe('favorites')
+    expect(router.currentRoute.value.matched[0]?.components?.default).toBe(FavoritesView)
 
     await router.push('/catalog')
     expect(router.currentRoute.value.name).toBe('api-catalog')
@@ -86,9 +91,9 @@ describe('router', () => {
   it('declares the frontend pages plus placeholder routes for unimplemented backend domains', () => {
     const router = createAppRouter(createMemoryHistory())
     const named = router.getRoutes().map((route) => route.name).filter(String)
-    // 13 个前台页面（含 /music/map 儿歌星图）+ 每个后端域各一条占位路由。
-    expect(named).toHaveLength(13 + DOMAIN_NAMES.length)
-    for (const name of ['works', 'library', 'music', 'music-sources', 'music-catalog', 'music-map', 'specialty', 'story', 'poetry', 'song']) {
+    // 14 个前台页面（含 /music/map 儿歌星图与 /favorites 我的收藏）+ 每个后端域各一条占位路由。
+    expect(named).toHaveLength(14 + DOMAIN_NAMES.length)
+    for (const name of ['works', 'library', 'music', 'music-sources', 'music-catalog', 'music-map', 'specialty', 'story', 'poetry', 'song', 'favorites']) {
       expect(named).toContain(name)
     }
     for (const domain of DOMAIN_NAMES) {

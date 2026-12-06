@@ -36,12 +36,11 @@ describe('header navigation plan', () => {
     const groups = wrapper.findAll('.desktop-nav .nav-group')
 
     expect(groups[0].findAll('a').map((link) => link.text())).toEqual([
-      '童谣目录',
-      '听歌',
-      '音源线索',
+      '歌曲目录',
+      '我的收藏',
     ])
     expect(groups[1].findAll('a').map((link) => link.text())).toEqual(['故事', '诗词'])
-    expect(groups[2].findAll('a').map((link) => link.text())).toEqual(['主题', '歌曲星图', '资料'])
+    expect(groups[2].findAll('a').map((link) => link.text())).toEqual(['主题', '歌曲星图'])
     wrapper.unmount()
   })
 
@@ -50,23 +49,25 @@ describe('header navigation plan', () => {
     const hrefs = wrapper.findAll('.desktop-nav a').map((link) => link.attributes('href'))
     for (const href of [
       '/music/catalog',
-      '/works',
-      '/music/sources',
+      '/favorites',
       '/story',
       '/poetry',
       '/music',
       '/music/map',
-      '/library',
     ]) {
       expect(hrefs).toContain(href)
     }
     wrapper.unmount()
   })
 
-  it('does not advertise the empty published-works page or repeat the home entry', async () => {
+  it('keeps the collection backstage out of the header', async () => {
     const { wrapper } = await mountApp()
     const hrefs = wrapper.findAll('.desktop-nav a').map((link) => link.attributes('href'))
 
+    // 音源线索、采集状态、资料总览都是采集视角，不进前台导航。
+    expect(hrefs).not.toContain('/music/sources')
+    expect(hrefs).not.toContain('/library')
+    expect(hrefs).not.toContain('/works')
     // The published-works page has no works behind the gate yet; it stays a
     // route for the internal checks but must not occupy a navigation slot.
     expect(hrefs).not.toContain('/catalog')
@@ -91,9 +92,9 @@ describe('header navigation plan', () => {
     ])
     const grids = menu.findAll('.nav-group__items')
     expect(grids).toHaveLength(3)
-    expect(grids[0].findAll('a')).toHaveLength(3)
+    expect(grids[0].findAll('a')).toHaveLength(2)
     expect(grids[1].findAll('a')).toHaveLength(2)
-    expect(grids[2].findAll('a')).toHaveLength(3)
+    expect(grids[2].findAll('a')).toHaveLength(2)
     expect(menu.find('.nav-group--archive a').attributes('href')).toBe('/research.html')
     wrapper.unmount()
   })

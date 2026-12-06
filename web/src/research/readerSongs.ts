@@ -97,3 +97,74 @@ export const songsWithScore: SongForReaders[] = readerSongs.filter((song) => son
 export function readerSongBySlug(slug: string): SongForReaders | undefined {
   return readerSongs.find((song) => song.slug === slug)
 }
+
+/**
+ * 音乐馆正式发布目录：只有现在真的能播放的歌。
+ *
+ * 这是音乐馆最重要的一条业务规则：音乐馆不是采集目录，用户进来看到
+ * 的应该是整理完成、能直接欣赏的作品。只有名字、只有书目条目、只有
+ * 第三方播放链接，都不算数。
+ *
+ * 派生规则与 `audible` 完全一致 —— 一条真实录音，能从外部取到，不是
+ * 程序合成的音型，也不是没有旋律的念白。
+ */
+export interface PublishedSong extends SongForReaders {
+  /** 封面图路径 */
+  cover?: string
+  coverAlt?: string
+  /** 演唱者 */
+  artist?: string
+  /** 音频时长 */
+  duration?: string
+  /** 词曲作者 */
+  credits?: string
+  /** 所属专题，用于分类 */
+  specialtyGroups: string[]
+}
+
+function toPublishedSong(song: SongKnowledge): PublishedSong {
+  return {
+    ...toReaderSong(song),
+    cover: song.cover,
+    coverAlt: song.coverAlt,
+    artist: song.author,
+    duration: song.durationLabel,
+    credits: song.clue?.credits,
+    specialtyGroups: song.specialties.map((item) => item.id),
+  }
+}
+
+/** 正式发布目录。目录页、首页、收藏页都从这里取数。 */
+export const publishedSongs: PublishedSong[] = allSongs
+  .filter((song) => song.versions.length > 0)
+  .map(toPublishedSong)
+
+export function publishedSongBySlug(slug: string): PublishedSong | undefined {
+  return publishedSongs.find((song) => song.slug === slug)
+}
+
+/**
+ * 分类。
+ *
+ * 分类只列真正有内容的。产品需求里写了「传统童谣」「校园经典」，但
+ * 目前这两个分类一首能播的歌都没有，所以不出现在目录上 —— 空分类
+ * 比少一个分类更糟。
+ */
+export interface SongCategory {
+  id: string
+  name: string
+  songs: PublishedSong[]
+}
+
+export const publishedCategories: SongCategory[] = (() => {
+  // 「世界经典」优先：一首歌同时属于中国经典与世界经典时，按世界经典算，
+  // 这样各分类的数字加起来正好是总数。
+  const world = publishedSongs.filter((song) => song.specialtyGroups.includes('world'))
+  const worldSlugs = new Set(world.map((song) => song.slug))
+  const china = publishedSongs.filter((song) => !worldSlugs.has(song.slug))
+  return [
+    { id: 'all', name: '全部歌曲', songs: publishedSongs },
+    { id: 'china', name: '中国经典', songs: china },
+    { id: 'world', name: '世界经典', songs: world },
+  ]
+})()

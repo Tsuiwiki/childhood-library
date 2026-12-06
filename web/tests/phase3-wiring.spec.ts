@@ -124,21 +124,34 @@ describe('全局命令面板', () => {
     wrapper.unmount()
   })
 
-  it('跳去音源线索页时把查询词一起带上', async () => {
+  it('命令面板里能直接进「我的收藏」', async () => {
     const { router, wrapper } = await mountApp()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
     await flushPromises()
 
-    await wrapper.find('.cl-palette__input').setValue('小白船')
+    await wrapper.find('.cl-palette__input').setValue('收藏')
     const option = wrapper
       .findAll('[role="option"]')
-      .find((node) => node.text().includes('儿歌音源链接'))
+      .find((node) => node.text().includes('我的收藏'))
     expect(option).toBeTruthy()
     await option!.trigger('click')
     await flushPromises()
 
-    expect(router.currentRoute.value.path).toBe('/music/sources')
-    expect(router.currentRoute.value.query.q).toBe('小白船')
+    expect(router.currentRoute.value.path).toBe('/favorites')
+    wrapper.unmount()
+  })
+
+  it('音源线索不再出现在命令面板里', async () => {
+    const { wrapper } = await mountApp()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
+    await flushPromises()
+
+    await wrapper.find('.cl-palette__input').setValue('小白船')
+    // 音源线索是采集视角，读者用不到，命令面板里也不给入口。
+    const option = wrapper
+      .findAll('[role="option"]')
+      .find((node) => node.text().includes('音源'))
+    expect(option).toBeUndefined()
     wrapper.unmount()
   })
 })

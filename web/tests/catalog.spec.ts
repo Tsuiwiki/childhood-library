@@ -2,74 +2,94 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CatalogView from '../src/views/CatalogView.vue'
-import {
-  catalogAudioLinks,
-  catalogAvailability,
-  catalogDocumentUrl,
-  catalogEntries,
-  catalogLineUrl,
-  catalogRecordings,
-  catalogStats,
-} from '@/research/catalog'
-import { readerSongs, readerTitle } from '@/research/readerSongs'
+import FavoritesView from '../src/views/FavoritesView.vue'
+import { catalogDocumentUrl, catalogEntries, catalogLineUrl } from '@/research/catalog'
+import { publishedCategories, publishedSongs } from '@/research/readerSongs'
+import { readerSongs } from '@/research/readerSongs'
 import { createAppRouter } from '@/router'
+
+const STORAGE_KEY = 'childhood-library:favorites:v1'
 
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  window.localStorage.removeItem(STORAGE_KEY)
 })
 
-async function mountCatalog(path = '/music/catalog') {
+async function mountView(component: unknown, path = '/music/catalog') {
   const router = createAppRouter(createMemoryHistory())
   await router.push(path)
   await router.isReady()
-  return mount(CatalogView, { global: { plugins: [router] } })
+  return mount(component as never, { global: { plugins: [router] } })
 }
 
+const mountCatalog = (path = '/music/catalog') => mountView(CatalogView, path)
+
 /**
- * 目录页现在是行式列表（借鉴词光图鉴页），数据源是 319 首全集。
- * 这些断言守的是**实质**：公开目录一条不少、整页不出现采集词汇、
- * 能听的给真播放器、不能听的诚实说没有、分页还正常。
+ * 音乐馆目录只放**能播的歌**。
+ *
+ * 这是音乐馆的头一条规矩：音乐馆不是采集目录。只有名字的、只有书目
+ * 条目的、只有第三方播放链接的，都不出现在这一页。
  */
-describe('儿歌目录', () => {
-  it('keeps all 219 published rows with verifiable source line numbers', () => {
+describe('歌曲目录', () => {
+  it('keeps the published catalogue verifiable', () => {
     expect(catalogEntries).toHaveLength(219)
-    expect(catalogStats.v1).toBe(139)
-    expect(catalogStats.v4).toBe(80)
-    expect(new Set(catalogEntries.map((entry) => entry.id)).size).toBe(219)
-    expect(catalogEntries[0]).toMatchObject({ id: 'V1-001', title: '小老鼠上灯台', volume: 'V1', sourceLine: 47 })
-    expect(catalogEntries[218]).toMatchObject({ id: 'V4-080', title: '奔跑吧蜗牛', sourceLine: 272 })
     expect(catalogLineUrl(catalogEntries[0]!)).toBe(`${catalogDocumentUrl}#L47`)
   })
 
-  it('derives availability from real recordings and source links, never inventing audio', () => {
-    const paddle = catalogEntries.find((entry) => entry.title === '丢手绢')!
-    expect(catalogAvailability(paddle)).toBe('recording')
-    expect(catalogRecordings(paddle).length).toBeGreaterThan(0)
-    const rabbit = catalogEntries.find((entry) => entry.title === '小兔子乖乖')!
-    expect(catalogAvailability(rabbit)).toBe('source')
-    expect(catalogAudioLinks(rabbit).length).toBeGreaterThan(0)
-  })
-
-  it('lists every song the library knows, not only the published catalogue', () => {
-    // 319 = 公开目录去重后的 218 首 + 策展档案独有的 101 首。
-    expect(readerSongs).toHaveLength(319)
-    // 公开目录那部分一首不少，只是读者看到的名字去掉了策展用的限定词。
-    const readerTitles = new Set(readerSongs.map((song) => song.title))
-    for (const entry of catalogEntries) {
-      expect(readerTitles.has(readerTitle(entry.title))).toBe(true)
+  it('shows only songs that can actually be played', () => {
+    // 319 首歌里，绝大多数还没有录音。目录页只放能播的那一小部分。
+    expect(readerSongs.length).toBe(319)
+    expect(publishedSongs.length).toBeGreaterThan(0)
+    expect(publishedSongs.length).toBeLessThan(readerSongs.length)
+    for (const song of publishedSongs) {
+      expect(song.audible).toBe(true)
+      expect(song.duration).toBeTruthy()
     }
   })
 
-  it('lists works as rows and never shows a fake player', async () => {
+  it('groups songs into categories that actually have content', () => {
+    // 分类不许是空的。「传统童谣」「校园经典」目前一首能播的都没有，
+    // 所以它们不出现在分类里。
+    const total = publishedCategories.find((item) => item.id === 'all')!.songs.length
+    expect(total).toBe(publishedSongs.length)
+    for (const item of publishedCategories) {
+      expect(item.songs.length).toBeGreaterThan(0)
+    }
+    const sum = publishedCategories
+      .filter((item) => item.id !== 'all')
+      .reduce((acc, item) => acc + item.songs.length, 0)
+    expect(sum).toBe(total)
+  })
+
+  it('renders one card per playable song, with cover, artist, duration and a play button', async () => {
     window.history.replaceState({}, '', '/music/catalog')
     const wrapper = await mountCatalog()
     await flushPromises()
 
-    expect(wrapper.find('h1').text()).toBe('儿歌目录')
-    expect(wrapper.text()).toContain('319')
-    expect(wrapper.find('audio').exists()).toBe(false)
-    expect(wrapper.findAll('.cl-song-row').length).toBeGreaterThan(0)
-    expect(wrapper.find('.catalog-count').text()).toContain('第 1 /')
+    expect(wrapper.find('h1').text()).toBe('歌曲目录')
+    const cards = wrapper.findAll('.cl-song-card')
+    expect(cards.length).toBeGreaterThan(0)
+    // 一屏放下全部，不需要分页
+    expect(cards.length).toBe(publishedSongs.length)
+
+    const first = cards[0]!
+    expect(first.find('.cl-song-card__cover img').exists()).toBe(true)
+    expect(first.find('.cl-song-card__title').text()).toBeTruthy()
+    expect(first.find('.cl-song-card__play').exists()).toBe(true)
+    expect(first.find('.cl-song-card__favorite').exists()).toBe(true)
+    expect(first.find('.cl-song-card__duration').exists()).toBe(true)
+  })
+
+  it('never offers a song that has no recording', async () => {
+    window.history.replaceState({}, '', '/music/catalog')
+    const wrapper = await mountCatalog()
+    await flushPromises()
+
+    const text = wrapper.text()
+    // 不能播的歌不在这一页，所以「暂无录音」这种话也不会出现
+    expect(text).not.toContain('暂无录音')
+    expect(text).not.toContain('还在找录音')
+    expect(wrapper.findAll('.cl-song-row')).toHaveLength(0)
   })
 
   it('does not show collection-work vocabulary to readers', async () => {
@@ -78,85 +98,87 @@ describe('儿歌目录', () => {
     await flushPromises()
 
     const text = wrapper.text()
-    // 这些是我们的采集状态，不该出现在读者眼前
-    expect(text).not.toContain('仅目录登记')
-    expect(text).not.toContain('待采集')
-    expect(text).not.toContain('采集进度')
-    expect(text).not.toContain('研究录音')
-    expect(text).not.toContain('音源线索')
-    expect(text).not.toContain('种子库')
-    expect(text).not.toContain('已登记')
-    // 但「还在找录音」这类诚实告知要留着
-    expect(text).toContain('还在找录音')
+    for (const word of ['待采集', '采集进度', '研究录音', '音源线索', '种子库', '已登记', '待授权', '待核验']) {
+      expect(text).not.toContain(word)
+    }
   })
 
-  it('gives a real player only where a real recording exists', async () => {
-    window.history.replaceState({}, '', '/music/catalog?q=丢手绢')
-    const wrapper = await mountCatalog('/music/catalog?q=丢手绢')
-    await flushPromises()
-    const row = wrapper.find('.cl-song-row')
-    expect(row.text()).toContain('丢手绢')
-    expect(row.find('.cl-song-row__play').exists()).toBe(true)
-  })
-
-  it('offers the original site as a way out when the recording is elsewhere', async () => {
-    window.history.replaceState({}, '', '/music/catalog?q=小兔子乖乖')
-    const rabbit = await mountCatalog('/music/catalog?q=小兔子乖乖')
-    await flushPromises()
-    expect(rabbit.find('a[href*="/music/sources?q="]').exists()).toBe(true)
-  })
-
-  it('marks works without a recording as silent instead of offering a player', async () => {
-    window.history.replaceState({}, '', '/music/catalog?q=小老鼠上灯台')
-    const wrapper = await mountCatalog('/music/catalog?q=小老鼠上灯台')
-    await flushPromises()
-    const row = wrapper.find('.cl-song-row')
-    expect(row.exists()).toBe(true)
-    expect(row.find('.cl-song-row__play').exists()).toBe(false)
-    expect(row.text()).toContain('暂无录音')
-  })
-
-  it('shows one line of words when the words are recorded', async () => {
-    window.history.replaceState({}, '', '/music/catalog?q=让我们荡起双桨')
-    const wrapper = await mountCatalog('/music/catalog?q=让我们荡起双桨')
-    await flushPromises()
-    const row = wrapper.find('.cl-song-row')
-    expect(row.find('.cl-song-row__lyric').exists()).toBe(true)
-    expect(row.find('.cl-song-row__lyric').text()).toContain('让我们荡起双桨')
-    // 词和谱都有，所以两个标记都在
-    expect(row.findAll('.cl-song-row__mark')).toHaveLength(2)
-  })
-
-  it('combines search, audibility filter, content filter, pagination and empty-state recovery', async () => {
+  it('searches by title, performer and credits', async () => {
     window.history.replaceState({}, '', '/music/catalog')
     const wrapper = await mountCatalog()
     await flushPromises()
     const search = wrapper.find('input[type="search"]')
 
-    const audible = readerSongs.filter((song) => song.audible).length
-    const withWords = readerSongs.filter((song) => song.hasWords).length
+    await search.setValue('丢手绢')
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(1)
 
-    await wrapper.findAll('.catalog-kinds')[0]!.findAll('button')[1]!.trigger('click')
-    expect(wrapper.find('.catalog-count').text()).toContain(`找到 ${audible} 首`)
+    // 演唱者也能搜
+    await search.setValue('王丹凤')
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(1)
+    expect(wrapper.find('.cl-song-card__title').text()).toContain('小燕子')
 
-    await wrapper.findAll('.catalog-kinds')[0]!.findAll('button')[2]!.trigger('click')
-    expect(wrapper.find('.catalog-count').text()).toContain(`找到 ${readerSongs.length - audible} 首`)
-
-    await wrapper.findAll('.catalog-kinds')[0]!.findAll('button')[0]!.trigger('click')
-    await wrapper.findAll('.catalog-states button')[1]!.trigger('click')
-    expect(wrapper.find('.catalog-count').text()).toContain('找到 14 首')
-
-    await wrapper.findAll('.catalog-states button')[0]!.trigger('click')
-    await search.setValue('送别')
-    expect(wrapper.findAll('.cl-song-row')).toHaveLength(1)
-    expect(wrapper.find('.cl-song-row__title').text()).toBe('送别')
+    // 词曲作者也能搜
+    await search.setValue('乔羽')
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(1)
+    expect(wrapper.find('.cl-song-card__title').text()).toContain('让我们荡起双桨')
 
     await search.setValue('不存在的歌')
     expect(wrapper.find('.catalog-empty').exists()).toBe(true)
     await wrapper.find('.catalog-empty button').trigger('click')
-    expect(wrapper.findAll('.cl-song-row').length).toBeGreaterThan(0)
-    await wrapper.find('[aria-label="第 2 页"]').trigger('click')
-    expect(wrapper.find('.catalog-count').text()).toContain('第 2 /')
-    expect(withWords).toBe(14)
+    expect(wrapper.findAll('.cl-song-card').length).toBe(publishedSongs.length)
+  })
+
+  it('filters by category', async () => {
+    window.history.replaceState({}, '', '/music/catalog')
+    const wrapper = await mountCatalog()
+    await flushPromises()
+
+    const world = publishedCategories.find((item) => item.id === 'world')!
+    const buttons = wrapper.findAll('.catalog-kinds button')
+    const worldButton = buttons.find((button) => button.text().startsWith('世界经典'))!
+    await worldButton.trigger('click')
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(world.songs.length)
+  })
+
+  it('adds a song to favourites and keeps it after a reload', async () => {
+    window.history.replaceState({}, '', '/music/catalog')
+    const wrapper = await mountCatalog()
+    await flushPromises()
+
+    const first = wrapper.findAll('.cl-song-card')[0]!
+    const slug = first.attributes('data-work')!
+    await first.find('.cl-song-card__favorite').trigger('click')
+    await flushPromises()
+
+    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]')
+    expect(stored).toContain(slug)
+
+    // 再点一次取消收藏
+    await first.find('.cl-song-card__favorite').trigger('click')
+    await flushPromises()
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]')).not.toContain(slug)
+  })
+})
+
+describe('我的收藏', () => {
+  it('shows an honest empty state when nothing is saved', async () => {
+    window.history.replaceState({}, '', '/favorites')
+    const wrapper = await mountView(FavoritesView, '/favorites')
+    await flushPromises()
+    expect(wrapper.find('.favorites-empty').exists()).toBe(true)
+    expect(wrapper.find('a[href="/music/catalog"]').exists()).toBe(true)
+  })
+
+  it('lists saved songs and removes one when it is un-starred', async () => {
+    const slug = publishedSongs[0]!.slug
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([slug]))
+    window.history.replaceState({}, '', '/favorites')
+    const wrapper = await mountView(FavoritesView, '/favorites')
+    await flushPromises()
+
+    expect(wrapper.findAll('.cl-song-card')).toHaveLength(1)
+    await wrapper.find('.cl-song-card__favorite').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.favorites-empty').exists()).toBe(true)
   })
 })

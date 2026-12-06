@@ -13,6 +13,7 @@ import MusicView from '@/views/MusicView.vue'
 import SongMapView from '@/views/SongMapView.vue'
 import AudioSourcesView from '@/views/AudioSourcesView.vue'
 import CatalogView from '@/views/CatalogView.vue'
+import FavoritesView from '@/views/FavoritesView.vue'
 import ResearchHallView from '@/views/ResearchHallView.vue'
 import SpecialtyView from '@/views/SpecialtyView.vue'
 import DomainPlaceholderView from '@/views/DomainPlaceholderView.vue'
@@ -38,6 +39,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/music/map', name: 'music-map', component: SongMapView },
   { path: '/music/sources', name: 'music-sources', component: AudioSourcesView },
   { path: '/music/catalog', name: 'music-catalog', component: CatalogView },
+  { path: '/favorites', name: 'favorites', component: FavoritesView },
   { path: '/music/specialties/:id', name: 'specialty', component: SpecialtyView },
   { path: '/story', name: 'story', component: ResearchHallView, props: { hall: 'story' } },
   { path: '/poetry', name: 'poetry', component: ResearchHallView, props: { hall: 'poetry' } },
@@ -51,7 +53,8 @@ const pageTitles: Record<string, string> = {
   music: '儿童音乐馆',
   'music-map': '歌曲星图',
   'music-sources': '儿歌音源链接',
-  'music-catalog': '百年儿歌目录',
+  'music-catalog': '歌曲目录',
+  favorites: '我的收藏',
   'api-catalog': '已发布作品',
   'api-catalog-detail': '已发布作品详情',
   story: '儿童故事馆',
