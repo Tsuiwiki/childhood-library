@@ -119,54 +119,59 @@ describe('MusicView and specialties', () => {
   })
 })
 
-describe('story and poetry research halls', () => {
-  it('renders 100 story records and combines keyword and group filters', async () => {
+describe('story and poetry reader lists', () => {
+  it('renders 100 story titles as a reader list and combines keyword and group filters', async () => {
     const router = await routerAt('/story')
     const wrapper = mount(ResearchHallView, {
       props: { hall: 'story' },
       global: { plugins: [router] },
     })
 
-    expect(wrapper.findAll('.rec-card')).toHaveLength(100)
+    expect(wrapper.findAll('.tale-row')).toHaveLength(100)
     expect(wrapper.findAll('.group-section')).toHaveLength(9)
-    expect(wrapper.find('.result-count').text()).toBe('显示 100 / 100 条')
+    expect(wrapper.find('.result-count').text()).toBe('显示 100 / 100 个')
+
+    // The reader is told the truth about the page in one plain sentence.
+    expect(wrapper.text()).toContain('这些故事正在收集原文，还没准备好讲给你听。')
 
     await wrapper.find('input[type="search"]').setValue('ST-001')
-    expect(wrapper.findAll('.rec-card')).toHaveLength(1)
-    expect(wrapper.find('.rec-card h3').text()).toBe('女娲补天')
+    expect(wrapper.findAll('.tale-row')).toHaveLength(1)
+    expect(wrapper.find('.tale-title').text()).toBe('女娲补天')
     expect(wrapper.findAll('.group-section')).toHaveLength(1)
 
     await wrapper.find('select').setValue('original')
     expect(wrapper.find('.empty').exists()).toBe(true)
     await wrapper.find('.empty button').trigger('click')
-    expect(wrapper.findAll('.rec-card')).toHaveLength(100)
+    expect(wrapper.findAll('.tale-row')).toHaveLength(100)
 
     await wrapper.find('select').setValue('original')
-    expect(wrapper.findAll('.rec-card')).toHaveLength(15)
-    expect(wrapper.text()).toContain('征集方向')
+    expect(wrapper.findAll('.tale-row')).toHaveLength(15)
+    expect(wrapper.text()).toContain('正在征集')
+    expect(wrapper.find('.tale-title').text()).toContain('中国节气')
   })
 
-  it('renders 60 poetry records, filters asset groups and expands native research details', async () => {
+  it('renders 60 poetry titles and keeps research vocabulary off the reader surface', async () => {
     const router = await routerAt('/poetry')
     const wrapper = mount(ResearchHallView, {
       props: { hall: 'poetry' },
       global: { plugins: [router] },
     })
 
-    expect(wrapper.findAll('.rec-card')).toHaveLength(60)
+    expect(wrapper.findAll('.tale-row')).toHaveLength(60)
     expect(wrapper.findAll('.group-section')).toHaveLength(10)
+    expect(wrapper.find('.result-count').text()).toBe('显示 60 / 60 首')
     expect(wrapper.text()).not.toContain('**')
+    expect(wrapper.text()).toContain('这些古诗正在收集原文，还没准备好念给你听。')
+
+    // The research layer's own words must not reach a reader.
+    expect(wrapper.text()).not.toContain('待核验')
+    expect(wrapper.text()).not.toContain('草稿')
+    expect(wrapper.text()).not.toContain('研究记录')
+    expect(wrapper.text()).not.toContain('线索数')
 
     await wrapper.find('select').setValue('music')
-    expect(wrapper.findAll('.rec-card')).toHaveLength(6)
+    expect(wrapper.findAll('.tale-row')).toHaveLength(6)
     expect(wrapper.find('.group-section h2').text()).toContain('诗词入乐')
-
-    const details = wrapper.find('details')
-    expect(details.attributes('open')).toBeUndefined()
-    await wrapper.find('summary').trigger('click')
-    expect(wrapper.find('details').attributes('open')).not.toBeUndefined()
-    expect(wrapper.find('details').text()).toContain('资产边界')
-    expect(wrapper.find('details a').attributes('href')).toBe('/music/specialties/classical')
   })
 })
 

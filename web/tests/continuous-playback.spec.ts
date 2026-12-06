@@ -48,7 +48,7 @@ describe('continuous playback across Vue routes', () => {
 
     await router.push('/library')
     await flushPromises()
-    expect(wrapper.find('h1').text()).toContain('从一份资料')
+    expect(wrapper.find('h1').text()).toContain('想听哪一首歌')
     expect(wrapper.find('audio').element).toBe(originalAudio)
     expect(originalAudio.currentTime).toBe(17)
     expect(play).toHaveBeenCalledTimes(1)
