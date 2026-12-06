@@ -80,7 +80,7 @@ describe('歌曲目录', () => {
     expect(first.find('.cl-song-card__duration').exists()).toBe(true)
   })
 
-  it('follows the redrawn card layout, with a catalogue number and twelve inset illustrations', async () => {
+  it('follows the redrawn card layout, with a catalogue number and inset illustrations for every song', async () => {
     window.history.replaceState({}, '', '/music/catalog')
     const wrapper = await mountCatalog()
     await flushPromises()
@@ -89,8 +89,8 @@ describe('歌曲目录', () => {
     for (const card of cards) {
       expect(card.find('.cl-song-card__kicker').text()).toBe(card.find('.cl-song-card__title').text())
     }
-    expect(cards.filter((card) => card.find('.cl-song-card__no').exists()).length).toBeGreaterThanOrEqual(12)
-    expect(wrapper.findAll('img[src^="/covers-redrawn/"]')).toHaveLength(12)
+    expect(cards.filter((card) => card.find('.cl-song-card__no').exists()).length).toBe(publishedSongs.length)
+    expect(wrapper.findAll('img[src^="/covers-redrawn/"]')).toHaveLength(publishedSongs.length)
   })
 
   it('never offers a song that has no recording', async () => {
