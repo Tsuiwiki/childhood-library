@@ -46,7 +46,8 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const pageTitles: Record<string, string> = {
-  works: '内部曲目与录音详情',
+  home: '童年音乐馆',
+  works: '听歌',
   library: '跨馆资料总览',
   music: '儿童音乐馆',
   'music-map': '歌曲星图',

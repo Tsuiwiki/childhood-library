@@ -99,6 +99,9 @@ describe('router', () => {
 
   it('sets a readable page title after museum navigation', async () => {
     const router = createAppRouter(createMemoryHistory())
+    await router.push('/')
+    await router.isReady()
+    expect(document.title).toBe('童年音乐馆｜童年书房')
     await router.push('/poetry')
     await router.isReady()
     expect(document.title).toBe('古诗词馆｜童年书房')
