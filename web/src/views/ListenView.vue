@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
 import type { AudioPlayerTrack } from '@/components/ClAudioPlayer.vue'
 import { useFavorites } from '@/composables/useFavorites'
@@ -150,6 +150,38 @@ function selectQueue(index: number): void {
   player.selectTrack(index)
 }
 
+/* ---- 封面胶片：一格一格自动走带，点一格切歌 ---- */
+const reelEl = ref<HTMLElement | null>(null)
+const reelHover = ref(false)
+const reelIndex = ref(0)
+let reelTimer: number | undefined
+
+function isCurrentFrame(index: number): boolean {
+  return hasTrack.value
+    ? player.playlistLength.value > 0 && index === player.currentPlaylistIndex.value
+    : index === 0
+}
+function scrollReelTo(index: number): void {
+  const strip = reelEl.value
+  const frame = strip?.querySelectorAll<HTMLElement>('.listen-reel__frame')[index]
+  if (!strip || !frame) return
+  strip.scrollLeft = Math.max(0, frame.offsetLeft - (strip.clientWidth - frame.clientWidth) / 2)
+  reelIndex.value = index
+}
+function advanceReel(): void {
+  const count = queueSongs.value.length
+  if (!count || reelHover.value || document.hidden) return
+  scrollReelTo((reelIndex.value + 1) % count)
+}
+function selectReelFrame(index: number): void {
+  selectQueue(index)
+  scrollReelTo(index)
+}
+watch(() => player.currentPlaylistIndex.value, (index) => {
+  if (player.playlistLength.value > 0) void nextTick(() => scrollReelTo(index))
+})
+watch(() => queueSongs.value.length, () => { void nextTick(() => scrollReelTo(reelIndex.value)) })
+
 type Tab = 'lyrics' | 'intro' | 'background'
 const activeTab = ref<Tab>('lyrics')
 const tabs: { id: Tab; label: string }[] = [
@@ -176,7 +208,13 @@ const introFacts = computed<[string, string][]>(() => {
   return facts
 })
 
-onMounted(() => syncFavorites())
+onMounted(() => {
+  syncFavorites()
+  reelTimer = window.setInterval(advanceReel, 4200)
+})
+onBeforeUnmount(() => {
+  if (reelTimer !== undefined) window.clearInterval(reelTimer)
+})
 </script>
 
 <template>
@@ -184,8 +222,26 @@ onMounted(() => syncFavorites())
     <div class="shell listen-shell">
       <div class="listen-stage">
         <figure class="listen-cover">
-          <img v-if="coverUrl" :src="coverUrl" :alt="currentSong?.coverAlt ?? `《${currentSong?.title}》封面`" width="800" height="600">
-          <figcaption v-if="!hasTrack" class="listen-cover__hint">还没有开始播放</figcaption>
+          <div class="listen-reel" @mouseenter="reelHover = true" @mouseleave="reelHover = false">
+            <div class="listen-reel__holes" aria-hidden="true"></div>
+            <div ref="reelEl" class="listen-reel__frames" aria-label="封面胶片">
+              <button
+                v-for="(song, index) in queueSongs" :key="`reel-${song?.slug ?? 'track'}-${index}`"
+                type="button" class="listen-reel__frame"
+                :class="{ 'is-current': isCurrentFrame(index) }"
+                :aria-label="`切换到《${queueTitles[index]}》`"
+                :aria-current="isCurrentFrame(index) ? 'true' : undefined"
+                @click="selectReelFrame(index)"
+              >
+                <img v-if="song?.cover" :src="`/${song.cover}`" :alt="song.coverAlt ?? `《${song.title}》封面`" width="800" height="600">
+                <span v-else class="listen-reel__blank">{{ song?.title?.slice(0, 1) ?? '♪' }}</span>
+                <span class="listen-reel__label">{{ String(index + 1).padStart(2, '0') }} {{ queueTitles[index] }}</span>
+                <span v-if="isCurrentFrame(index)" class="listen-reel__mark" aria-hidden="true">▶</span>
+              </button>
+            </div>
+            <div class="listen-reel__holes" aria-hidden="true"></div>
+          </div>
+          <figcaption v-if="!hasTrack" class="listen-cover__hint">还没有开始播放 · 点一格胶片开始听</figcaption>
         </figure>
 
         <section class="listen-main" aria-label="正在播放">
@@ -287,7 +343,7 @@ onMounted(() => syncFavorites())
               @click="activeTab = tab.id"
             >{{ tab.label }}</button>
           </div>
-          <div class="listen-panel" role="tabpanel">
+          <div class="listen-panel" role="tabpanel" :style="coverUrl ? { backgroundImage: `url(${coverUrl})` } : undefined">
             <div v-if="activeTab === 'lyrics'" class="listen-panel__body listen-lyrics">
               <h3>{{ lyricsTitle }}</h3>
               <div v-if="lyrics.length" class="listen-lyrics__lines">
@@ -307,7 +363,6 @@ onMounted(() => syncFavorites())
               <p v-if="background">{{ background }}</p>
               <p v-else class="listen-panel__empty">这首歌暂时没有可查证的背景资料。</p>
             </div>
-            <div v-if="coverUrl" class="listen-panel__art" :style="{ backgroundImage: `url(${coverUrl})` }" aria-hidden="true"></div>
           </div>
         </section>
       </div>
@@ -333,8 +388,18 @@ onMounted(() => syncFavorites())
   aspect-ratio: 4 / 3;
   overflow: hidden;
 }
-.listen-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.listen-cover__hint { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; background: rgba(255, 250, 240, .9); text-align: center; font-size: 13px; font-weight: 900; }
+/* 一格格胶片：上下齿孔 + 中间横向走带的封面格 */
+.listen-reel { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; background: #26231d; }
+.listen-reel__holes { flex: 0 0 16px; background-image: repeating-linear-gradient(90deg, var(--paper-light) 0 12px, transparent 12px 24px); background-size: 24px 10px; background-position: center; background-repeat: repeat-x; opacity: .85; }
+.listen-reel__frames { position: relative; flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 5px 6px; scroll-behavior: smooth; scrollbar-width: none; }
+.listen-reel__frames::-webkit-scrollbar { display: none; }
+.listen-reel__frame { position: relative; flex: 0 0 56%; min-width: 0; display: flex; padding: 0; border: 2px solid rgba(255, 250, 240, .6); background: #14120f; overflow: hidden; cursor: pointer; }
+.listen-reel__frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.listen-reel__frame.is-current { border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow); }
+.listen-reel__blank { display: flex; align-items: center; justify-content: center; width: 100%; font-family: var(--serif); font-size: 48px; color: var(--yellow); }
+.listen-reel__label { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; background: rgba(20, 18, 15, .82); color: var(--paper-light); font-size: 11px; font-weight: 800; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.listen-reel__mark { position: absolute; top: 4px; right: 5px; padding: 1px 5px; background: var(--yellow); color: var(--ink); font-size: 11px; font-weight: 900; }
+.listen-cover__hint { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; background: rgba(255, 250, 240, .92); text-align: center; font-size: 13px; font-weight: 900; }
 .listen-main { min-width: 0; padding-top: 4px; }
 .listen-head { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
 .listen-head__text { min-width: 0; }
@@ -396,19 +461,20 @@ onMounted(() => syncFavorites())
 .listen-tabs { display: flex; gap: 0; }
 .listen-tabs button { min-height: 42px; padding: 8px 20px; border: 2px solid var(--ink); border-bottom: none; background: var(--paper); font: inherit; font-family: var(--serif); font-size: 15px; font-weight: 900; cursor: pointer; }
 .listen-tabs button.is-active { background: var(--yellow); }
-.listen-panel { position: relative; flex: 1; min-height: 322px; border: 2px solid var(--ink); background: var(--paper-light); overflow: hidden; }
-.listen-panel__body { position: relative; z-index: 1; max-height: 322px; overflow: auto; padding: 22px 26px 26px; }
-.listen-panel__art { position: absolute; right: 0; bottom: 0; width: 62%; height: 66%; background-repeat: no-repeat; background-position: right bottom; background-size: cover; opacity: .7; mask-image: linear-gradient(to top left, #000 20%, transparent 92%); -webkit-mask-image: linear-gradient(to top left, #000 20%, transparent 92%); }
+/* 封面插画是整块歌词区的背景，不是贴在右下角的一张图；叠一层纸色让字仍可读。 */
+.listen-panel { position: relative; flex: 1; min-height: 322px; border: 2px solid var(--ink); background-color: var(--paper-light); background-repeat: no-repeat; background-position: center; background-size: cover; overflow: hidden; }
+.listen-panel::before { content: ''; position: absolute; inset: 0; background: rgba(255, 250, 240, .78); }
+.listen-panel__body { position: absolute; inset: 0; z-index: 1; overflow: auto; padding: 22px 26px 26px; }
 .listen-lyrics h3 { margin: 0 0 14px; font-family: var(--serif); font-size: 17px; font-weight: 900; }
-.listen-lyrics__lines { display: grid; gap: 3px; width: min(100%, 400px); }
+.listen-lyrics__lines { display: grid; gap: 3px; width: 100%; }
 .listen-lyrics__lines p { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 700; line-height: 1.7; }
-.listen-lyrics__note { width: min(100%, 400px); margin: 18px 0 0; padding-top: 10px; border-top: 2px dashed rgba(25, 25, 23, .35); font-size: 12px; color: var(--ink-soft); line-height: 1.6; }
-.listen-intro__lead { margin: 0 0 16px; max-width: 470px; font-family: var(--serif); font-size: 16px; line-height: 1.9; }
-.listen-intro__facts { display: grid; gap: 8px; margin: 0; max-width: 470px; }
+.listen-lyrics__note { width: 100%; margin: 18px 0 0; padding-top: 10px; border-top: 2px dashed rgba(25, 25, 23, .35); font-size: 12px; color: var(--ink-soft); line-height: 1.6; }
+.listen-intro__lead { margin: 0 0 16px; font-family: var(--serif); font-size: 16px; line-height: 1.9; }
+.listen-intro__facts { display: grid; gap: 8px; margin: 0; }
 .listen-intro__facts div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; font-size: 14px; }
 .listen-intro__facts dt { font-weight: 900; }
 .listen-intro__facts dd { margin: 0; color: var(--ink-soft); }
-.listen-background p { max-width: 470px; margin: 0; font-family: var(--serif); font-size: 16px; line-height: 1.9; }
+.listen-background p { margin: 0; font-family: var(--serif); font-size: 16px; line-height: 1.9; }
 .listen-panel__empty { font-size: 14px; color: var(--ink-soft); }
 
 @media (max-width: 980px) {
@@ -424,7 +490,6 @@ onMounted(() => syncFavorites())
   .listen-cover { max-width: 480px; }
   .listen-lower { gap: 18px; }
   .listen-panel { min-height: 260px; }
-  .listen-panel__body { max-height: 260px; }
 }
 @media (max-width: 520px) {
   .listen-shell { width: min(calc(100% - 32px), 1040px); }

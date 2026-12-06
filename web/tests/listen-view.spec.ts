@@ -59,6 +59,13 @@ describe('the listening page', () => {
     const view = mountListen()
 
     expect(view.find('.listen-cover img').exists()).toBe(true)
+    expect(view.findAll('.listen-reel__holes')).toHaveLength(2)
+    expect(view.findAll('.listen-reel__frame')).toHaveLength(12)
+    expect(view.find('.listen-reel__frame.is-current').exists()).toBe(true)
+    // 封面插画是整块歌词区的背景，内容区铺满面板而不是缩成一个小滚动框。
+    expect(view.find('.listen-panel').attributes('style')).toContain('background-image')
+    expect(view.find('.listen-panel__body').exists()).toBe(true)
+    expect(view.find('.listen-panel__art').exists()).toBe(false)
     expect(view.find('.listen-no').text()).toBe('CN-001')
     expect(view.find('.listen-head h1').text()).toBe('让我们荡起双桨')
     expect(view.find('.listen-artist').text()).toContain('少年广播合唱团')
@@ -129,6 +136,19 @@ describe('the listening page', () => {
     Object.defineProperty(audio, 'paused', { configurable: true, value: true })
     await view.find('.listen-play').trigger('click')
     expect(play.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('switches songs from the cover film strip', async () => {
+    const view = mountListen()
+    const frames = view.findAll('.listen-reel__frame')
+    await frames[2]!.trigger('click')
+    await flushPromises()
+
+    const player = useAudioPlayer()
+    expect(player.playlistLength.value).toBeGreaterThan(2)
+    expect(player.selectedTrack.value?.source).toBe(readerTrack('CN-C03')!.source)
+    expect(view.find('.listen-head h1').text()).toBe('小燕子')
+    expect(view.find('.listen-cover__hint').exists()).toBe(false)
   })
 
   it('toggles a favourite from the head', async () => {
