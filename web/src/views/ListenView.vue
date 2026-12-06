@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAudioPlayer } from '@/composables/useAudioPlayer'
 import type { AudioPlayerTrack } from '@/components/ClAudioPlayer.vue'
 import { useFavorites } from '@/composables/useFavorites'
@@ -150,38 +150,6 @@ function selectQueue(index: number): void {
   player.selectTrack(index)
 }
 
-/* ---- 封面胶片：一格一格自动走带，点一格切歌 ---- */
-const reelEl = ref<HTMLElement | null>(null)
-const reelHover = ref(false)
-const reelIndex = ref(0)
-let reelTimer: number | undefined
-
-function isCurrentFrame(index: number): boolean {
-  return hasTrack.value
-    ? player.playlistLength.value > 0 && index === player.currentPlaylistIndex.value
-    : index === 0
-}
-function scrollReelTo(index: number): void {
-  const strip = reelEl.value
-  const frame = strip?.querySelectorAll<HTMLElement>('.listen-reel__frame')[index]
-  if (!strip || !frame) return
-  strip.scrollLeft = Math.max(0, frame.offsetLeft - (strip.clientWidth - frame.clientWidth) / 2)
-  reelIndex.value = index
-}
-function advanceReel(): void {
-  const count = queueSongs.value.length
-  if (!count || reelHover.value || document.hidden) return
-  scrollReelTo((reelIndex.value + 1) % count)
-}
-function selectReelFrame(index: number): void {
-  selectQueue(index)
-  scrollReelTo(index)
-}
-watch(() => player.currentPlaylistIndex.value, (index) => {
-  if (player.playlistLength.value > 0) void nextTick(() => scrollReelTo(index))
-})
-watch(() => queueSongs.value.length, () => { void nextTick(() => scrollReelTo(reelIndex.value)) })
-
 type Tab = 'lyrics' | 'intro' | 'background'
 const activeTab = ref<Tab>('lyrics')
 const tabs: { id: Tab; label: string }[] = [
@@ -208,13 +176,7 @@ const introFacts = computed<[string, string][]>(() => {
   return facts
 })
 
-onMounted(() => {
-  syncFavorites()
-  reelTimer = window.setInterval(advanceReel, 4200)
-})
-onBeforeUnmount(() => {
-  if (reelTimer !== undefined) window.clearInterval(reelTimer)
-})
+onMounted(() => syncFavorites())
 </script>
 
 <template>
@@ -222,26 +184,15 @@ onBeforeUnmount(() => {
     <div class="shell listen-shell">
       <div class="listen-stage">
         <figure class="listen-cover">
-          <div class="listen-reel" @mouseenter="reelHover = true" @mouseleave="reelHover = false">
-            <div class="listen-reel__holes" aria-hidden="true"></div>
-            <div ref="reelEl" class="listen-reel__frames" aria-label="封面胶片">
-              <button
-                v-for="(song, index) in queueSongs" :key="`reel-${song?.slug ?? 'track'}-${index}`"
-                type="button" class="listen-reel__frame"
-                :class="{ 'is-current': isCurrentFrame(index) }"
-                :aria-label="`切换到《${queueTitles[index]}》`"
-                :aria-current="isCurrentFrame(index) ? 'true' : undefined"
-                @click="selectReelFrame(index)"
-              >
-                <img v-if="song?.cover" :src="`/${song.cover}`" :alt="song.coverAlt ?? `《${song.title}》封面`" width="800" height="600">
-                <span v-else class="listen-reel__blank">{{ song?.title?.slice(0, 1) ?? '♪' }}</span>
-                <span class="listen-reel__label">{{ String(index + 1).padStart(2, '0') }} {{ queueTitles[index] }}</span>
-                <span v-if="isCurrentFrame(index)" class="listen-reel__mark" aria-hidden="true">▶</span>
-              </button>
+          <div class="listen-disc" :class="{ 'is-spinning': isPlaying }" aria-label="当前歌曲唱片">
+            <div class="listen-disc__grooves" aria-hidden="true"></div>
+            <div class="listen-disc__label">
+              <img v-if="coverUrl" :src="coverUrl" :alt="currentSong?.coverAlt ?? `《${currentSong?.title}》封面`" width="800" height="600">
+              <span v-else>{{ currentSong?.title?.slice(0, 1) ?? '♪' }}</span>
             </div>
-            <div class="listen-reel__holes" aria-hidden="true"></div>
+            <span class="listen-disc__hole" aria-hidden="true"></span>
           </div>
-          <figcaption v-if="!hasTrack" class="listen-cover__hint">还没有开始播放 · 点一格胶片开始听</figcaption>
+          <figcaption v-if="!hasTrack" class="listen-cover__hint">还没有开始播放</figcaption>
         </figure>
 
         <section class="listen-main" aria-label="正在播放">
@@ -379,27 +330,41 @@ onBeforeUnmount(() => {
 }
 .listen-shell { width: min(calc(100% - 48px), 1040px); }
 .listen-stage { display: grid; grid-template-columns: 335px minmax(0, 1fr); gap: 26px; align-items: start; }
-.listen-cover {
+/* 一张圆唱片：外圈纹路随播放慢转，中心标签反向自转，封面始终正向可读。 */
+.listen-cover { position: relative; margin: 0; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; }
+.listen-disc {
   position: relative;
-  margin: 0;
+  width: min(76%, 248px);
+  aspect-ratio: 1;
   border: 2px solid var(--ink);
-  background: var(--paper-light);
-  box-shadow: 5px 5px 0 rgba(25, 25, 23, .16);
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
+  border-radius: 50%;
+  background: #26231d;
+  box-shadow: 6px 6px 0 rgba(25, 25, 23, .2);
+  display: grid;
+  place-items: center;
+  animation: disc-spin 18s linear infinite;
+  animation-play-state: paused;
 }
-/* 一格格胶片：上下齿孔 + 中间横向走带的封面格 */
-.listen-reel { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; background: #26231d; }
-.listen-reel__holes { flex: 0 0 16px; background-image: repeating-linear-gradient(90deg, var(--paper-light) 0 12px, transparent 12px 24px); background-size: 24px 10px; background-position: center; background-repeat: repeat-x; opacity: .85; }
-.listen-reel__frames { position: relative; flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 5px 6px; scroll-behavior: smooth; scrollbar-width: none; }
-.listen-reel__frames::-webkit-scrollbar { display: none; }
-.listen-reel__frame { position: relative; flex: 0 0 56%; min-width: 0; display: flex; padding: 0; border: 2px solid rgba(255, 250, 240, .6); background: #14120f; overflow: hidden; cursor: pointer; }
-.listen-reel__frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.listen-reel__frame.is-current { border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow); }
-.listen-reel__blank { display: flex; align-items: center; justify-content: center; width: 100%; font-family: var(--serif); font-size: 48px; color: var(--yellow); }
-.listen-reel__label { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; background: rgba(20, 18, 15, .82); color: var(--paper-light); font-size: 11px; font-weight: 800; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.listen-reel__mark { position: absolute; top: 4px; right: 5px; padding: 1px 5px; background: var(--yellow); color: var(--ink); font-size: 11px; font-weight: 900; }
+.listen-disc.is-spinning { animation-play-state: running; }
+@keyframes disc-spin { to { transform: rotate(360deg); } }
+.listen-disc__grooves { position: absolute; inset: 7px; border-radius: 50%; background: repeating-radial-gradient(circle, rgba(255, 250, 240, .11) 0 1px, transparent 1px 7px); pointer-events: none; }
+.listen-disc__label {
+  position: relative;
+  width: 54%; aspect-ratio: 1; border-radius: 50%;
+  border: 2px solid rgba(255, 250, 240, .9);
+  background: var(--paper-light);
+  overflow: hidden;
+  animation: disc-spin 18s linear infinite reverse;
+  animation-play-state: paused;
+}
+.listen-disc.is-spinning .listen-disc__label { animation-play-state: running; }
+.listen-disc__label img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.listen-disc__label span { display: flex; align-items: center; justify-content: center; height: 100%; font-family: var(--serif); font-size: 42px; }
+.listen-disc__hole { position: absolute; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper-light); }
 .listen-cover__hint { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; background: rgba(255, 250, 240, .92); text-align: center; font-size: 13px; font-weight: 900; }
+@media (prefers-reduced-motion: reduce) {
+  .listen-disc, .listen-disc__label { animation: none; }
+}
 .listen-main { min-width: 0; padding-top: 4px; }
 .listen-head { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
 .listen-head__text { min-width: 0; }

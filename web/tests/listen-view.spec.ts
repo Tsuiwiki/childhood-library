@@ -59,9 +59,10 @@ describe('the listening page', () => {
     const view = mountListen()
 
     expect(view.find('.listen-cover img').exists()).toBe(true)
-    expect(view.findAll('.listen-reel__holes')).toHaveLength(2)
-    expect(view.findAll('.listen-reel__frame')).toHaveLength(12)
-    expect(view.find('.listen-reel__frame.is-current').exists()).toBe(true)
+    expect(view.findAll('.listen-disc')).toHaveLength(1)
+    expect(view.find('.listen-disc__label img').exists()).toBe(true)
+    // 圆唱片只显示当前这一首，不做胶片格轮播。
+    expect(view.find('.listen-reel__frame').exists()).toBe(false)
     // 封面插画是整块歌词区的背景，内容区铺满面板而不是缩成一个小滚动框。
     expect(view.find('.listen-panel').attributes('style')).toContain('background-image')
     expect(view.find('.listen-panel__body').exists()).toBe(true)
@@ -138,17 +139,23 @@ describe('the listening page', () => {
     expect(play.mock.calls.length).toBeGreaterThan(1)
   })
 
-  it('switches songs from the cover film strip', async () => {
+  it('shows whichever song is playing on the round disc', async () => {
     const view = mountListen()
-    const frames = view.findAll('.listen-reel__frame')
-    await frames[2]!.trigger('click')
-    await flushPromises()
+    expect(view.find('.listen-disc__label img').attributes('src')).toContain('CN-C01')
 
     const player = useAudioPlayer()
-    expect(player.playlistLength.value).toBeGreaterThan(2)
-    expect(player.selectedTrack.value?.source).toBe(readerTrack('CN-C03')!.source)
-    expect(view.find('.listen-head h1').text()).toBe('小燕子')
+    player.playPlaylist([readerTrack('CN-C01')!, readerTrack('CN-C02')!])
+    await flushPromises()
+    await view.find('[aria-label="下一首"]').trigger('click')
+    await flushPromises()
+
+    expect(view.find('.listen-head h1').text()).toBe('我们的田野')
+    expect(view.find('.listen-disc__label img').attributes('src')).toContain('CN-C02')
+    expect(view.find('.listen-panel').attributes('style')).toContain('CN-C02')
     expect(view.find('.listen-cover__hint').exists()).toBe(false)
+    // 唱片不自动切歌，也没有胶片格可点。
+    expect(view.findAll('.listen-disc button')).toHaveLength(0)
+    expect(player.currentPlaylistIndex.value).toBe(1)
   })
 
   it('toggles a favourite from the head', async () => {
