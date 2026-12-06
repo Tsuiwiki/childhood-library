@@ -90,7 +90,7 @@ describe('歌曲目录', () => {
       expect(card.find('.cl-song-card__kicker').text()).toBe(card.find('.cl-song-card__title').text())
     }
     expect(cards.filter((card) => card.find('.cl-song-card__no').exists()).length).toBe(publishedSongs.length)
-    expect(wrapper.findAll('img[src^="/covers-redrawn/"]')).toHaveLength(publishedSongs.length)
+    expect(wrapper.findAll('img[src^="/covers-redrawn/"], img[src^="/song-assets/"]')).toHaveLength(publishedSongs.length)
   })
 
   it('never offers a song that has no recording', async () => {

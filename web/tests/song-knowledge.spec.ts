@@ -36,10 +36,10 @@ describe('the generated-clip judgement', () => {
   it('agrees with the sample type on every record except the mislabelled ones', () => {
     const mislabelled = everyVersion.filter((version) =>
       version.sampleType === 'open' && isGeneratedClip(version))
-    // These eight were filed as "open" because their licence text was CC0,
+    // These seven were filed as "open" because their licence text was CC0,
     // even though no external audio was ever fetched for them.
     expect(mislabelled.map((version) => version.file).sort()).toEqual([
-      'CN-C25.wav', 'CN-C26.wav', 'CN-C27.wav', 'CN-C28.wav', 'CN-C29.wav',
+      'CN-C26.wav', 'CN-C27.wav', 'CN-C28.wav', 'CN-C29.wav',
       'CN-T01.wav', 'CN-T02.wav', 'CN-T05.wav',
     ])
     expect(everyVersion.filter((version) => version.sampleType === 'generated').every((version) => isGeneratedClip(version))).toBe(true)
@@ -97,19 +97,19 @@ describe('song knowledge layer', () => {
     // synthesised clips and the melody-less recitations are never offered
     // as the song.
     expect(allSongs.length).toBe(319)
-    expect(playableSongs.length).toBe(26)
+    expect(playableSongs.length).toBe(27)
     expect(songsWithLyrics.length).toBe(35)
     expect(songsWithScore.length).toBe(14)
   })
 
   it('never offers a synthesised clip as a listening version', () => {
-    // CN-C25 is filed as "open" yet its audio came from the local
+    // CN-C26 is filed as "open" yet its audio came from the local
     // synthesiser, so the sample type alone cannot be the filter.
-    const song = songBySlug('CN-C25')!
+    const song = songBySlug('CN-C26')!
     expect(song).toBeDefined()
     expect(song.versions).toHaveLength(0)
     expect(song.listening).toBeUndefined()
-    expect(playableSongs.some((item) => item.slug === 'CN-C25')).toBe(false)
+    expect(playableSongs.some((item) => item.slug === 'CN-C26')).toBe(false)
 
     // A real recording keeps both its versions and its credit.
     const real = songBySlug('CN-C03')!

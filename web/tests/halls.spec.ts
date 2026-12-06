@@ -49,7 +49,7 @@ describe('museum research data', () => {
     // A topic counts a recording only when a reader can hear a version of
     // it: the prototype's own synthesised clips are study aids, not
     // recordings, so they no longer inflate these numbers.
-    expect(specialtyDefinitions.map((item) => specialtyRecordingCount(item.id))).toEqual([24, 10, 4, 1, 0, 3, 0, 0])
+    expect(specialtyDefinitions.map((item) => specialtyRecordingCount(item.id))).toEqual([25, 11, 5, 1, 0, 3, 0, 0])
     expect(specialtyWorks('childhood')[0]?.id).toBe('CN-C01')
   })
 })
@@ -62,7 +62,7 @@ describe('MusicView and specialties', () => {
     }))
     .filter((theme) => theme.songs.length > 0)
 
-  it('renders only non-empty topics and the 26 playable songs without research blocks', async () => {
+  it('renders only non-empty topics and the 27 playable songs without research blocks', async () => {
     const router = await routerAt('/music')
     const wrapper = mount(MusicView, { global: { plugins: [router] } })
 

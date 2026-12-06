@@ -17,8 +17,8 @@ const RESEARCH_WORDS = /samples\.json|https?:\/\/|检索|采集|待核验|attrib
 
 describe('lyrics of the published songs', () => {
   it('gives every song that can actually be played real lyric lines', () => {
-    expect(publishedSongs.length).toBe(26)
-    expect(playableSongs.length).toBe(26)
+    expect(publishedSongs.length).toBe(27)
+    expect(playableSongs.length).toBe(27)
     for (const song of playableSongs) {
       expect(song.lyrics?.length ?? 0, song.title).toBeGreaterThan(3)
       expect(song.lyricsTitle, song.title).toBeTruthy()
