@@ -150,7 +150,7 @@ watchEffect(() => {
         <div v-if="song.lyrics?.length" class="song-lyrics">
           <h3>{{ song.lyricsTitle || '歌词' }}</h3>
           <div class="song-lyrics__lines">
-            <p v-for="line in song.lyrics" :key="line">{{ line }}</p>
+            <p v-for="(line, index) in song.lyrics" :key="index">{{ line }}</p>
           </div>
           <p v-if="song.lyricsNote" class="song-lyrics__note">{{ song.lyricsNote }}</p>
         </div>

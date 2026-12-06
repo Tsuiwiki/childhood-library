@@ -98,7 +98,7 @@ describe('song knowledge layer', () => {
     // as the song.
     expect(allSongs.length).toBe(319)
     expect(playableSongs.length).toBe(26)
-    expect(songsWithLyrics.length).toBe(14)
+    expect(songsWithLyrics.length).toBe(35)
     expect(songsWithScore.length).toBe(14)
   })
 
@@ -214,15 +214,19 @@ describe('song detail page', () => {
     wrapper.unmount()
   })
 
-  it('omits missing lyrics and score instead of rendering placeholder sections', async () => {
-    const incomplete = playableSongs.find((song) => !song.lyrics?.length && !song.score)
-    expect(incomplete).toBeDefined()
-    const wrapper = await mountSong(incomplete!.slug)
+  it('omits a missing score instead of rendering a placeholder section, and shows the words', async () => {
+    // Every published recording now has real lyric lines, but only some have
+    // a score. Missing material still has to stay off the page entirely.
+    expect(playableSongs.every((song) => (song.lyrics?.length ?? 0) > 0)).toBe(true)
+    const noScore = playableSongs.find((song) => !song.score)
+    expect(noScore).toBeDefined()
+    const wrapper = await mountSong(noScore!.slug)
 
     const sections = wrapper.findAll('.song-section h2').map((heading) => heading.text())
     expect(sections).toContain('唱')
-    expect(sections).not.toContain('词')
+    expect(sections).toContain('词')
     expect(sections).not.toContain('谱')
+    expect(wrapper.findAll('.song-lyrics__lines p')).toHaveLength(noScore!.lyrics!.length)
     expect(wrapper.text()).not.toContain('待补')
     expect(wrapper.text()).not.toContain('待核')
     expect(wrapper.text()).not.toContain('时长待核')

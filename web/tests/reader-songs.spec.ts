@@ -38,7 +38,7 @@ describe('the song universe', () => {
 
   it('counts the knowledge we actually hold', () => {
     expect(playableSongs.length).toBeGreaterThan(0)
-    expect(songsWithLyrics.length).toBe(14)
+    expect(songsWithLyrics.length).toBe(35)
     expect(songsWithScore.length).toBe(14)
     for (const song of playableSongs) {
       expect(song.versions.length).toBeGreaterThan(0)
